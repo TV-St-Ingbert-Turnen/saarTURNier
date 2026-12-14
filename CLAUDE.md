@@ -4,7 +4,7 @@ Scoring system for a team gymnastics competition. Judges panels enter scores on 
 
 ## Status
 
-**Fresh start.** The previous experimental implementation (FastAPI + Next.js + MariaDB) was removed on purpose. Do not restore it or reuse its design. Only `docs/` remains.
+**Fresh start.** The previous experimental implementation (FastAPI + Next.js + MariaDB) was removed on purpose. Do not restore it or reuse its design. The new project is set up as a Django skeleton; the domain is being built.
 
 **Stack (decided):** Python 3.13, **Django** with server-rendered templates and **htmx**, and **SQLite** (WAL mode).
 
@@ -12,6 +12,20 @@ Scoring system for a team gymnastics competition. Judges panels enter scores on 
 - No frontend framework and no Node build step. The judge tablet (live total, offline queue, connection status) uses a small amount of plain JavaScript.
 - Hosting: first a local laptop, later a server running Python. SQLite is expected to be enough on the server too. To keep a later move to PostgreSQL a configuration change, go through the ORM only (no raw SQL) and avoid SQLite-specific behaviour.
 - On the Windows dev machine, call Python via the `py` launcher; `python` is only the Microsoft Store alias.
+
+## Commands (Windows dev machine)
+
+- Run tests: `.\.venv\Scripts\pytest.exe`
+- Django checks: `.\.venv\Scripts\python.exe manage.py check`
+- Dev server: `.\.venv\Scripts\python.exe manage.py runserver`
+- New migrations after model changes: `.\.venv\Scripts\python.exe manage.py makemigrations`
+- CI (`.github/workflows/tests.yml`) runs the migration check, Django checks and pytest on every push.
+
+## Code layout
+
+- `competition/rules.py` holds the competition rules as **plain Python with no Django or database access**: schedule, panel pair assignment, routine limits, score parsing, state transitions, aggregation. Views and models call into it; keep rules out of views, templates and models.
+- Tests live next to the code in `tests/` packages and use pytest.
+- Code, identifiers and comments are in English; the user interface is German.
 
 ## Source of truth
 

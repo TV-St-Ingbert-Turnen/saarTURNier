@@ -1,0 +1,38 @@
+# saarTURNier
+
+Scoring system for the saarTURNier team gymnastics competition: judges panels enter scores on tablets, organizers run the competition, and visitors follow the published results.
+
+The binding specification is [docs/spec.md](docs/spec.md).
+
+**Stack:** Python 3.13, Django, htmx, SQLite.
+
+## Setup (development)
+
+Requires Python 3.13. On Windows, use the `py` launcher as shown; on Linux/macOS use `python3` and `.venv/bin/...`.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+copy .env.example .env          # then set DJANGO_SECRET_KEY (see the comment in the file)
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+```
+
+## Everyday commands
+
+```powershell
+.\.venv\Scripts\python.exe manage.py runserver   # http://127.0.0.1:8000/admin/
+.\.venv\Scripts\pytest.exe                       # run all tests
+```
+
+## Project layout
+
+- `config/`: Django project settings and URLs
+- `accounts/`: user model for organizers and judges panels
+- `competition/`: the competition domain
+  - `rules.py`: the competition rules as plain Python (schedule, assignments, limits, states, aggregation), with no database access
+- `docs/spec.md`: binding specification
+
+## License
+
+See [LICENSE](LICENSE).
