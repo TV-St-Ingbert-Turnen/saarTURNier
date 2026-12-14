@@ -1,0 +1,59 @@
+# saarTURNier
+
+Scoring system for a team gymnastics competition. Judges panels enter scores on tablets, organizers run the competition, and visitors see published results.
+
+## Status
+
+**Fresh start.** The previous experimental implementation (FastAPI + Next.js + MariaDB) was removed on purpose. Do not restore it or reuse its design. Only `docs/` remains.
+
+**Stack:** Python (decided). The web framework is not chosen yet; the leading option is Django (its admin covers most organizer setup) with server-rendered templates, htmx and SQLite. Confirm the framework with the user before scaffolding. The hosting target is open.
+
+## Source of truth
+
+- **`docs/spec.md` is the only binding specification.** Domain rules, state models, roles, aggregation and the required results views all come from it. Its version and changelog are at the top of the file; git holds the history.
+- Earlier spec drafts and the old implementation plan are superseded. They live only in git history; don't revive them.
+- If the code and the spec disagree, the spec wins. If the spec is ambiguous, ask. Don't guess. When a decision changes the spec, update `docs/spec.md` and its changelog.
+- Section 12 of the spec is the end-to-end acceptance test. Keep it passing.
+
+## Design principles
+
+The scale is small: about 15 teams, about 20 judges, up to 300 viewers, about 500 routines per competition, and 1–2 developers. With everyone polling, the load is roughly 40 requests per second with 1–5 KB responses. Keep the system lightweight:
+
+- **One server-rendered app, one process.** No separate SPA/API split, no Node build step unless clearly needed.
+- **SQLite by default** (WAL mode). Use a database server only if hosting forces it.
+- **Session cookies for login**, not JWT.
+- **Live updates by polling** (judges 3–5 s, organizers 2 s, public 5–10 s) or server-sent events. No WebSockets or Redis.
+- **Fixed rules live in code, not in database tables**: the 8 apparatus, the 4 apparatus pairs, and the rotation order.
+- **Derive state instead of storing it**, wherever the spec defines it as derived (see below).
+- **Prefer plain code over frameworks and abstractions.** Aggregation of a few hundred rows is done in application code, not clever SQL.
+- **No feature beyond the spec.** In particular, no audit log or score history (explicit non-goal), no tie-breaks, no multi-competition support, no configurable rules engine, no team self-registration (possible future feature only).
+
+## Domain cheat sheet (summary of the spec; check it for details)
+
+- **Apparatus:** always one of the 8 gender-specific apparatus. They form 4 pairs in fixed order: 1 Floor (W/M), 2 Vault (W/M), 3 Uneven Bars (W) / Horizontal Bar (M), 4 Balance Beam (W) / Parallel Bars (M).
+- **Rotation groups and schedule:** 1–4 groups, but always 4 rotations. Teams are distributed automatically (group sizes differ by at most one); organizers can move teams during setup. Group *g* starts on pair *g* and moves to the next pair each rotation; pairs without a group are idle. Every team performs on every pair once, so a routine's rotation follows from the schedule.
+- **Team members:** gymnasts (name, gender, team) are registered before the competition, by hand or by CSV import. Organizers can change team members while the competition runs; a gymnast with routines can be renamed but not deleted.
+- **Routines:** 0–3 per team × apparatus. Block a 4th. A gymnast performs at most once per apparatus; block a second routine. Routines are created on score entry, when the judge selects a gymnast from the team members (no typed names).
+- **Score:** `Total = D + E − Neutral`. The frontend calculates it live; the backend recomputes it. Input: 2 decimals (3 possibly later), one neutral value, D ≥ 0, 0 ≤ E ≤ 10, neutral ≥ 0; a total below 0 counts as 0. Store scores as integers (thousandths), not floats.
+- **Aggregation:** per team and apparatus pair, sum the best 2 scores per apparatus, then add the men's and women's subtotals. The team total is the sum over the pairs.
+- **Competition state:** `SETUP → RUNNING → ARCHIVED`. The organizer starts the competition, which starts rotation 1 and locks teams, groups and panel assignments (team members stay editable). Closing is allowed after rotation 4.
+- **Rotation state:** `PENDING → ACTIVE → COMPLETED`, irreversible. Only an organizer ends a rotation, and only once every group's apparatus pair is complete. Ending a rotation publishes its scores and starts the next rotation automatically. Organizer corrections to earlier rotations show up in the public views at the next refresh.
+- **Apparatus state (per rotation):** `INACTIVE → OPEN → COMPLETED`, for each apparatus in use; idle apparatus have none. The judges panel marks its apparatus as completed (also with 0 routines). An organizer may reopen one apparatus (`COMPLETED → OPEN`) only while its rotation is ACTIVE. INACTIVE/OPEN follow from the rotation state. The old term "judges panel side" is no longer used.
+- **Apparatus pair state** is derived: it is COMPLETED when both of its apparatus are COMPLETED.
+- **Fairness invariant (core rule):** all gymnasts performing on an apparatus are scored by the same judges. A **judges panel pair** (one women's + one men's panel, moving together; no login or state of its own) is assigned to apparatus pairs **once per competition**. Each apparatus pair has exactly one judges panel pair; a judges panel pair may cover several apparatus pairs only if they are never in use in the same rotation, and moves between them following the schedule. Needed judges panel pairs: 4 groups → 4, 3 groups → 4, 2 groups → 2, 1 group → 1. Validate at setup; assignments lock when the competition starts.
+- **Roles:** visitors (no login, see published scores only), judges panels (one login per panel; act only on the apparatus they cover in the active rotation, and only while it is OPEN), organizers (start the competition, end rotations, and may add, edit and delete routines at any time within the routine limits; routine changes never change state).
+- **Offline:** judges' tablets buffer score submissions locally and retry. Submissions must be idempotent (client-generated routine IDs).
+- **Results views:** individual results (per team, one row per gymnast, D/E/neutral/Total per apparatus, counting scores marked) and a team ranking (rank, team, pair subtotals, points). Both have a rotation selector (default and maximum: the latest published rotation) and show everything published up to the selected rotation. A separate public progress view shows rotation states and serves as the schedule. See spec §9.2–9.3.
+- **Archive:** once closed, a competition is read-only in the UI.
+
+## Working conventions
+
+- Branches: `main` is production-ready, and `mvp` is active development. Open PRs against `mvp`.
+- Commit and push to GitHub regularly, at meaningful stages rather than after every small change. A stage is a coherent step that works on its own: for example a finished feature, a completed refactoring, a spec update, or a set of passing tests for one area. Don't commit broken or half-done work.
+- Write clear commit messages: a short summary line in the imperative with a type prefix (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`), then a body explaining *why* when the change is not obvious.
+- Write tests for state transitions, the fairness invariant, the routine limit and aggregation. These are the parts where bugs would distort results.
+- Write tests for the state machines early, before building the UI on top of them.
+- Keep the number of dependencies small. Justify each new one.
+- Secrets (database credentials, session keys) go in a `.env` file that is never committed.
+- Before relying on a runtime or service in production, confirm the hosting provides it.
+- Update this file when the stack is decided or the architecture changes.
