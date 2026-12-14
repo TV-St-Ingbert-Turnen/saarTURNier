@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.7)
+# saarTURNier System – Specification (v1.8)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.8**
+  - Organizers have personal accounts (§2.3).
 - **v1.7**
   - Competition state model: organizers explicitly start the competition, which starts the first rotation; afterwards no teams can be added (§7.1).
   - A competition always has 4 rotations; with fewer than 4 groups, unused apparatus pairs are idle (§3.2, §7.3).
@@ -115,6 +117,7 @@ This leads to the assignment rules:
 
 ### 2.3 Organizers
 - Full control role
+- Each organizer has a **personal account** (own login and password); organizers can manage the organizer accounts
 - May:
   - start the competition (§7.1)
   - add, edit and delete routines **at any time**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply

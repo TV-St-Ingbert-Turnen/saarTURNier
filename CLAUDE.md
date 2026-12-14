@@ -6,7 +6,12 @@ Scoring system for a team gymnastics competition. Judges panels enter scores on 
 
 **Fresh start.** The previous experimental implementation (FastAPI + Next.js + MariaDB) was removed on purpose. Do not restore it or reuse its design. Only `docs/` remains.
 
-**Stack:** Python (decided). The web framework is not chosen yet; the leading option is Django (its admin covers most organizer setup) with server-rendered templates, htmx and SQLite. Confirm the framework with the user before scaffolding. The hosting target is open.
+**Stack (decided):** Python 3.13, **Django** with server-rendered templates and **htmx**, and **SQLite** (WAL mode).
+
+- Use Django's built-in parts instead of extensions or custom code: the admin for organizer setup screens, `django.contrib.auth` for organizer accounts and judges panel logins, forms, and migrations.
+- No frontend framework and no Node build step. The judge tablet (live total, offline queue, connection status) uses a small amount of plain JavaScript.
+- Hosting: first a local laptop, later a server running Python. SQLite is expected to be enough on the server too. To keep a later move to PostgreSQL a configuration change, go through the ORM only (no raw SQL) and avoid SQLite-specific behaviour.
+- On the Windows dev machine, call Python via the `py` launcher; `python` is only the Microsoft Store alias.
 
 ## Source of truth
 
@@ -21,7 +26,7 @@ The scale is small: about 15 teams, about 20 judges, up to 300 viewers, about 50
 
 - **One server-rendered app, one process.** No separate SPA/API split, no Node build step unless clearly needed.
 - **SQLite by default** (WAL mode). Use a database server only if hosting forces it.
-- **Session cookies for login**, not JWT.
+- **Session cookies for login**, not JWT. Organizers have personal accounts; each judges panel has one login.
 - **Live updates by polling** (judges 3–5 s, organizers 2 s, public 5–10 s) or server-sent events. No WebSockets or Redis.
 - **Fixed rules live in code, not in database tables**: the 8 apparatus, the 4 apparatus pairs, and the rotation order.
 - **Derive state instead of storing it**, wherever the spec defines it as derived (see below).
