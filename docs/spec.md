@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.9)
+# saarTURNier System – Specification (v1.10)
 
 ## Purpose
 
@@ -10,6 +10,11 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.10**
+  - Judges panels, judges panel pairs and their logins are created and assigned automatically, always with the minimum number of judges panel pairs (§2.2, §2.3, §7.1).
+  - Organizers enter the names of the judges of each panel, at least one per panel (§2.2, §7.1).
+  - Generated logins are printed as one slip per tablet (§2.2, §2.3).
+  - Walkthrough step 3 adjusted (§12).
 - **v1.9**
   - Competitions over time: each competition has a name and a date; several per year are possible, but only one is not archived at any time. Each competition starts empty, and judges panel logins belong to one competition (§1, §2.2, §7.1).
   - Public competition selector: visitors can view archived competitions (§2.1, §9.4).
@@ -73,11 +78,13 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 #### Terms
 - A **judges panel** consists of one or more judges who act as a single unit. It is either a **women's panel** or a **men's panel** and scores only apparatus of its gender.
 - A **judges panel pair** consists of one women's and one men's judges panel that always work together and move together. A judges panel pair is assigned to apparatus pairs: its women's panel judges the pair's women's apparatus, its men's panel the men's apparatus. The judges panel pair has no login or state of its own; each of its two judges panels acts on its own apparatus.
+- Organizers record the **names of the judges** of each judges panel (at least one). The names are for information only; scores belong to the panel, not to a judge (§11).
 
 #### Access
 - One login **per judges panel** (no individual judge identities)
 - One tablet per judges panel
 - Judges panels and their logins belong to one competition; a new competition gets new judges panels with new logins. Logins of an archived competition no longer grant any access
+- The system generates usernames and passwords. Organizers print them as one slip per tablet. A password can be shown only when it is generated; generating a new one logs out a tablet that still uses the old one
 
 #### Fairness & Assignment Invariant (Critical)
 
@@ -92,7 +99,7 @@ This leads to the assignment rules:
 - A judges panel pair **may cover several apparatus pairs**, as long as these are **never in use in the same rotation**.
 - In each rotation, a judges panel pair judges the apparatus pair it covers that is in use in that rotation (at most one).
   When its covered pairs are in use in different rotations, the judges panel pair moves from apparatus pair to apparatus pair.
-- Because of the core rule, these moves follow entirely from the assignment and the schedule (§3.2). Organizers assign judges panel pairs **once per competition**, not per rotation.
+- Because of the core rule, these moves follow entirely from the assignment and the schedule (§3.2). The system always uses the **minimum number** of judges panel pairs (table below) and assigns them **once per competition**, not per rotation.
 - With the schedule of §3.2, this means:
 
   | Rotation groups | Judges panel pairs needed | Movement |
@@ -102,8 +109,8 @@ This leads to the assignment rules:
   | 2 | 2 | One covers Floor and Bars, the other Vault and Beam / Parallel Bars; each alternates between its two pairs |
   | 1 | 1 | Follows the group through all 4 apparatus pairs |
 
-- Assignments are made during setup, validated against these rules, and locked when the competition starts (§7.1).
-  The system shows each judges panel pair's route through the rotations.
+- The system creates the judges panels, judges panel pairs and their logins and assigns them during setup, following the number of rotation groups. When the number of groups changes during setup, it adjusts them. Organizers cannot add, delete or reassign judges panels.
+  The assignment locks when the competition starts (§7.1). The system shows each judges panel pair's route through the rotations.
 
 - Women's and men's judges panels score independently according to their respective rules.
 
@@ -141,8 +148,9 @@ This leads to the assignment rules:
 - Manage team members (gymnasts with name and gender):
   - by hand in the system, **and**
   - by **CSV import** (the file format will be specified later)
-- Create judges panels with their login, and reset a panel's password
-- Form judges panel pairs and assign them to apparatus pairs (enforcing the fairness invariant)
+- See the judges panels, judges panel pairs and their routes, which the system creates and assigns (§2.2)
+- Enter the names of the judges of each judges panel (at least one per panel)
+- Print the logins of all judges panels, or generate a new password for single panels
 - Teams can be added, moved and deleted **only during setup** (§7.1)
 
 #### During the Competition
@@ -328,10 +336,10 @@ SETUP → RUNNING → ARCHIVED
 - **Creating a competition** (organizer action)
   - Allowed only when every other competition is ARCHIVED (§1); the new competition starts in SETUP
 - **SETUP**
-  - Organizers create teams, rotation groups, team members and judges panels, form judges panel pairs and assign them to apparatus pairs
+  - Organizers create teams, rotation groups and team members, and enter the judges of each judges panel; the system creates and assigns the judges panels and judges panel pairs (§2.2)
   - Teams can be added, moved between groups and deleted
 - **Starting the competition** (organizer action)
-  - Allowed only when every team is in a rotation group and every apparatus in use has a judges panel assigned, in line with the fairness invariant (§2.2)
+  - Allowed only when there is at least one team, every team is in a rotation group, and every judges panel has at least one judge
   - Causes `SETUP → RUNNING` and starts the first rotation (§7.5)
 - **RUNNING**
   - Teams, rotation groups, team-to-group assignments and panel assignments are locked; no teams can be added or deleted
@@ -543,7 +551,7 @@ It uses 2 rotation groups, so that idle apparatus pairs are covered.
 
 1. Create a competition with 2 rotation groups and several teams; the teams are distributed to the groups automatically, and the organizer moves one team manually
 2. Import team members by CSV and add one gymnast by hand
-3. Form 2 judges panel pairs and assign them: one covers Floor and Bars, the other Vault and Beam / Parallel Bars; assigning two apparatus pairs that are in use in the same rotation to one judges panel pair is rejected, and the route of each judges panel pair through the rotations is shown
+3. The system has created 2 judges panel pairs with 4 logins: one covers Floor and Bars, the other Vault and Beam / Parallel Bars, and the route of each through the rotations is shown. Starting is rejected while a panel has no judge; the organizer enters the judges and prints the logins
 4. The organizer starts the competition; rotation 1 becomes ACTIVE, and adding a team is now rejected
 5. Judges see the teams and gymnasts of their group at the apparatus their judges panel pair covers in this rotation
 6. Judges enter 3 routines for one team on one apparatus; a 4th routine is rejected, and so are a second routine for the same gymnast on the same apparatus and an invalid value (for example E above 10)
