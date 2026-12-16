@@ -15,6 +15,7 @@ urlpatterns = [
     path("steuerung/", views.control, name="control"),
     path("steuerung/starten/", views.start, name="start"),
     path("steuerung/durchgang-beenden/", views.end_rotation, name="end_rotation"),
+    path("steuerung/geraet/<str:apparatus>/abschliessen/", views.complete_apparatus, name="complete_apparatus"),
     path("steuerung/geraet/<str:apparatus>/oeffnen/", views.reopen_apparatus, name="reopen_apparatus"),
     path("steuerung/abschliessen/", views.close, name="close"),
     path("steuerung/mannschaftswertung/", views.ranking, name="ranking"),

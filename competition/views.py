@@ -209,9 +209,7 @@ def end_rotation(request: HttpRequest) -> HttpResponse:
     return _run(request, lambda c: services.end_rotation(c, expected_rotation=rotation), success)
 
 
-@require_POST
-@organizer_required
-def reopen_apparatus(request: HttpRequest, apparatus: str) -> HttpResponse:
+def _apparatus_action(request: HttpRequest, apparatus: str, action, success: str) -> HttpResponse:
     try:
         target = Apparatus(apparatus)
     except ValueError:
@@ -220,9 +218,22 @@ def reopen_apparatus(request: HttpRequest, apparatus: str) -> HttpResponse:
     rotation = _posted_rotation(request)
     return _run(
         request,
-        lambda c: services.reopen_apparatus(c, target, expected_rotation=rotation),
-        f"{target.label} ist wieder geöffnet.",
+        lambda c: action(c, target, expected_rotation=rotation),
+        success.format(label=target.label),
     )
+
+
+@require_POST
+@organizer_required
+def complete_apparatus(request: HttpRequest, apparatus: str) -> HttpResponse:
+    """The organizer completes an apparatus in place of its judges panel (§6.1)."""
+    return _apparatus_action(request, apparatus, services.complete_apparatus, "{label} ist abgeschlossen.")
+
+
+@require_POST
+@organizer_required
+def reopen_apparatus(request: HttpRequest, apparatus: str) -> HttpResponse:
+    return _apparatus_action(request, apparatus, services.reopen_apparatus, "{label} ist wieder geöffnet.")
 
 
 @require_POST

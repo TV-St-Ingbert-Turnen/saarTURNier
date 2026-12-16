@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.14)
+# saarTURNier System – Specification (v1.15)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.15**
+  - Organizers can mark an apparatus as completed in place of its judges panel, for example when the panel forgot to (§2.3, §6.1).
 - **v1.14**
   - CSV import of team members and the results export (CSV, print view) become possible future features (§2.3, §4.1, §11). Team members are entered by hand.
   - Walkthrough step 2 adjusted (§12).
@@ -147,6 +149,7 @@ This leads to the assignment rules:
 - May:
   - start the competition (§7.1)
   - add, edit and delete routines **at any time while the competition is RUNNING**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply. During setup there are no routines, and archived competitions are read-only
+  - mark an **apparatus** as completed in place of its judges panel within an ACTIVE rotation, for example when the panel forgot to (§6.1)
   - reopen an **apparatus** within an ACTIVE rotation (§6.2)
   - end rotations explicitly; this publishes the rotation's results and starts the next rotation (§7.6)
   - close the competition (§7.1)
@@ -301,9 +304,10 @@ Apparatus of idle pairs are not in use in that rotation and have no state.
   - edit scores
   - delete routines
   - mark the apparatus as completed, also with 0 routines
+- An organizer may also mark an OPEN apparatus as completed in place of its judges panel
 
 #### COMPLETED
-- The judges panel has explicitly marked the apparatus as completed
+- The judges panel (or an organizer in its place) has explicitly marked the apparatus as completed
 - The judges panel may no longer enter, edit or delete scores on it
 
 ### 6.2 Re-opening Rules

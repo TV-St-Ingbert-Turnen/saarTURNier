@@ -61,6 +61,14 @@ def test_judges_panels_have_no_access(client, ready_competition):
 
 def test_actions_need_post(organizer, ready_competition):
     assert organizer.get(reverse("competition:start")).status_code == 405
+    assert organizer.get(reverse("competition:complete_apparatus", args=["VT_M"])).status_code == 405
+
+
+def test_judges_panels_cannot_use_the_organizer_completion(client, running_competition):
+    client.force_login(running_competition.judges_panels.first().user)
+    client.post(reverse("competition:complete_apparatus", args=["VT_M"]), {"rotation": 1})
+    running_competition.refresh_from_db()
+    assert running_competition.completed_apparatus == []
 
 
 # --- Setup and start ---------------------------------------------------------------
@@ -134,6 +142,38 @@ def test_a_double_click_does_not_end_two_rotations(organizer, running_competitio
     assert "nicht mehr aktiv" in messages_of(response)[0]
     competition.refresh_from_db()
     assert competition.ended_rotations == 1
+
+
+def test_organizer_completes_an_apparatus_for_its_judges_panel(organizer, running_competition):
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert reverse("competition:complete_apparatus", args=["VT_M"]) in content
+    response = post(organizer, "complete_apparatus", "VT_M", rotation=1)
+    assert "abgeschlossen" in messages_of(response)[0]
+    running_competition.refresh_from_db()
+    assert running_competition.completed_apparatus == ["VT_M"]
+    content = response.content.decode()
+    assert reverse("competition:complete_apparatus", args=["VT_M"]) not in content
+    assert reverse("competition:reopen_apparatus", args=["VT_M"]) in content
+    # A second click finds the apparatus already completed.
+    response = post(organizer, "complete_apparatus", "VT_M", rotation=1)
+    assert "bereits abgeschlossen" in messages_of(response)[0]
+
+
+def test_completing_on_a_stale_page_is_rejected(organizer, running_competition):
+    complete_all(running_competition)
+    post(organizer, "end_rotation", rotation=1)
+    # Vault is in use in rotations 1 and 2; a page from rotation 1 must not complete it in rotation 2.
+    response = post(organizer, "complete_apparatus", "VT_M", rotation=1)
+    assert "nicht mehr aktiv" in messages_of(response)[0]
+    running_competition.refresh_from_db()
+    assert running_competition.completed_apparatus == []
+
+
+def test_completing_an_idle_apparatus_is_rejected(organizer, running_competition):
+    # With 2 groups, two apparatus pairs are idle in every rotation.
+    idle = [a for a in Apparatus if running_competition.status.apparatus_state(1, a) is None]
+    response = post(organizer, "complete_apparatus", idle[0].value, rotation=1)
+    assert "nicht belegt" in messages_of(response)[0]
 
 
 def test_reopen_an_apparatus(organizer, running_competition):

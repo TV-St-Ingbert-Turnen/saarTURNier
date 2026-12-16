@@ -72,6 +72,12 @@
                     {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
                     <button type="submit" class="small">Wieder öffnen</button>
                   </form>
+                {% elif item.state == "OPEN" %}
+                  <form method="post" action="{% url 'competition:complete_apparatus' item.apparatus.value %}"
+                        onsubmit="return confirm('{{ item.label }} anstelle des Kampfgerichts abschließen? Das Kampfgericht kann danach keine Wertungen mehr eingeben oder ändern, bis das Gerät wieder geöffnet wird.')">
+                    {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
+                    <button type="submit" class="small">Abschließen</button>
+                  </form>
                 {% endif %}
               </div>
             {% endfor %}

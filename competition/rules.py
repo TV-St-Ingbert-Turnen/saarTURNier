@@ -533,7 +533,7 @@ class CompetitionStatus:
         return replace(self, state=CompetitionState.RUNNING)
 
     def complete_apparatus(self, apparatus: Apparatus) -> CompetitionStatus:
-        """The judges panel marks its apparatus as completed, also with 0 routines (§6.1)."""
+        """The judges panel, or an organizer in its place, marks the apparatus as completed (§6.1)."""
         rotation = self._require_active_rotation()
         state = self.apparatus_state(rotation, apparatus)
         if state is None:
