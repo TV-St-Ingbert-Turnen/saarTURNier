@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.13)
+# saarTURNier System – Specification (v1.14)
 
 ## Purpose
 
@@ -10,6 +10,9 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.14**
+  - CSV import of team members and the results export (CSV, print view) become possible future features (§2.3, §4.1, §11). Team members are entered by hand.
+  - Walkthrough step 2 adjusted (§12).
 - **v1.13**
   - Organizers see the team ranking including the scores of the active rotation, which are not published yet (§2.3).
 - **v1.12**
@@ -152,9 +155,7 @@ This leads to the assignment rules:
 #### Competition Setup
 - Create the competition (name and date) and its rotation groups
 - Create teams; teams are distributed to rotation groups automatically (§3.2), and organizers may move teams between groups
-- Manage team members (gymnasts with name and gender):
-  - by hand in the system, **and**
-  - by **CSV import** (the file format will be specified later)
+- Manage team members (gymnasts with name and gender) by hand in the system
 - See the judges panels, judges panel pairs and their routes, which the system creates and assigns (§2.2)
 - Enter the names of the judges of each judges panel (at least one per panel)
 - Print the logins of all judges panels, or generate a new password for single panels
@@ -164,10 +165,6 @@ This leads to the assignment rules:
 - Change team members while the competition is running (for example add a late substitute or fix a name). Only organizers can do this. A gymnast who has routines can be renamed but not deleted.
 - See an overview of all scores, filterable by rotation and apparatus; organizers add, edit and delete routines there
 - See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
-
-#### Results Export
-- Export results as CSV
-- Print view of the results
 
 ---
 
@@ -205,7 +202,7 @@ The 8 apparatus form **4 apparatus pairs**, in this fixed order:
 ### 4.1 Teams & Team Members
 
 - Each team has a list of **team members** (gymnasts). A gymnast has a name, a gender and belongs to exactly one team.
-- Team members are registered **before the competition** by organizers, by hand or by CSV import (§2.3; the format will be specified later).
+- Team members are registered **before the competition** by organizers, by hand (§2.3).
 - Organizers may change team members during the competition (§2.3). A gymnast who has routines can be renamed but not deleted.
 - Organizers can move a gymnast to another team of the same competition, for example during setup. Once a gymnast has routines, the gymnast's team and gender can no longer be changed.
 
@@ -554,6 +551,8 @@ A single public view of where the competition stands. It also serves as the sche
 Possible future features (not part of this specification):
 - Team self-registration, where one representative of a team creates the team and registers its team members
 - Copying teams, team members or judges panels from an earlier competition
+- CSV import of team members (the file format is still to be specified)
+- Results export: results as CSV and a print view of the results
 
 ---
 
@@ -563,7 +562,7 @@ A complete competition must run through these steps without errors. This serves 
 It uses 2 rotation groups, so that idle apparatus pairs are covered.
 
 1. Create a competition with 2 rotation groups and several teams; the teams are distributed to the groups automatically, and the organizer moves one team manually
-2. Import team members by CSV and add one gymnast by hand
+2. Enter the team members by hand
 3. The system has created 2 judges panel pairs with 4 logins: one covers Floor and Bars, the other Vault and Beam / Parallel Bars, and the route of each through the rotations is shown. Starting is rejected while a panel has no judge; the organizer enters the judges and prints the logins
 4. The organizer starts the competition; rotation 1 becomes ACTIVE, and adding a team is now rejected
 5. Judges see the teams and gymnasts of their group at the apparatus their judges panel pair covers in this rotation
