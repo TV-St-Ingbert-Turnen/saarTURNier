@@ -35,6 +35,7 @@ copy .env.example .env          # then set DJANGO_SECRET_KEY (see the comment in
   - `services.py`: state changes and score saving, run in a transaction
   - `admin.py`: organizer setup screens
   - `views.py`, `urls.py`, `templates/competition/`: organizer control (`/steuerung/`) and score sheet (`/steuerung/uebungen/`)
+  - `public_views.py`, `results.py`: public results (`/`, `/wettkampf/<id>/`), team ranking, individual results, progress
   - `judge_views.py`, `tablet.py`: judges panel tablet (`/kampfgericht/`) with an offline queue (`static/competition/tablet.js`)
   - `scoresheet.py`: builds the per-team score sheet (rows: team members, columns: apparatus)
   - `static/competition/`: CSS, the routine form script, and htmx (`vendor/htmx.min.js`, version 2.0.11, stored in the repo instead of a Node build step)

@@ -1,0 +1,34 @@
+{% extends "competition/public_base.html" %}
+{% block title %}Mannschaftswertung{% endblock %}
+
+{% block filters %}
+<form method="get">
+  {% include "competition/_rotation_filter.html" %}
+  <noscript><button type="submit">Anzeigen</button></noscript>
+</form>
+{% endblock %}
+
+{% block content %}
+<h2>Mannschaftswertung{% if latest_rotation %} <small>nach Durchgang {{ rotation }}</small>{% endif %}</h2>
+{% if not latest_rotation %}
+  {% include "competition/_not_published.html" %}
+{% else %}
+  <div class="table-wrap">
+    <table class="ranking">
+      <thead>
+        <tr><th class="num">Platz</th><th>Mannschaft</th>{% for label in pair_labels %}<th class="num">{{ label }}</th>{% endfor %}<th class="num">Punkte</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr>
+            <td class="num">{{ row.rank }}.</td>
+            <td><a href="{% url 'competition:public_individual' competition.pk %}{{ rotation_query }}#team-{{ row.team.pk }}">{{ row.team.name }}</a></td>
+            {% for total in row.pair_totals %}<td class="num">{{ total }}</td>{% endfor %}
+            <td class="num"><strong>{{ row.total }}</strong></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+{% endblock %}

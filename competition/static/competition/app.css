@@ -133,3 +133,14 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .entry-total { font-size: 1.3rem; text-align: right; }
 .entry-total output { font-weight: 700; margin-left: 0.5rem; }
 .entry-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* Public views */
+.filters form { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; }
+.ranking td.num, .ranking th.num { white-space: nowrap; }
+.pair-totals { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
+.cell.current { background: var(--open-bg); }
+.current-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
+.public table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.public table.sheet thead th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
+.public .cell { min-width: 5.5rem; }
+.groups { padding-left: 1.2rem; }

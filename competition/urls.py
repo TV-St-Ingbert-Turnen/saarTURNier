@@ -1,11 +1,17 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path, reverse_lazy
 
-from competition import judge_views, views
+from competition import judge_views, public_views, views
 
 app_name = "competition"
 
 urlpatterns = [
+    # Public views (no login)
+    path("", public_views.index, name="public_index"),
+    path("wettkampf/<int:pk>/", public_views.ranking, name="public_ranking"),
+    path("wettkampf/<int:pk>/einzel/", public_views.individual, name="public_individual"),
+    path("wettkampf/<int:pk>/ablauf/", public_views.progress, name="public_progress"),
+    # Organizer control
     path("steuerung/", views.control, name="control"),
     path("steuerung/starten/", views.start, name="start"),
     path("steuerung/durchgang-beenden/", views.end_rotation, name="end_rotation"),

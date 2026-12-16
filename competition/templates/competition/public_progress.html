@@ -1,0 +1,33 @@
+{% extends "competition/public_base.html" %}
+{% block title %}Ablauf{% endblock %}
+
+{% block content %}
+<h2>Ablauf</h2>
+<div class="table-wrap">
+  <table class="schedule">
+    <thead>
+      <tr><th>Durchgang</th>{% for label in pair_labels %}<th>{{ label }}</th>{% endfor %}<th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for rotation in rotations %}
+        <tr class="rotation-{{ rotation.state|lower }}">
+          <th>{{ rotation.number }}</th>
+          {% for group, completed in rotation.pairs %}
+            <td>{{ group }}{% if completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}</td>
+          {% endfor %}
+          <td><span class="badge rotation-{{ rotation.state|lower }}">{{ rotation.state_label }}</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if active_rotation %}
+  <p class="hint">Durchgang {{ active_rotation }} läuft. „fertig“: beide Geräte des Gerätepaars sind abgeschlossen. Die Ergebnisse erscheinen, wenn der Durchgang beendet ist.</p>
+{% endif %}
+{% if groups %}
+  <h2>Riegen</h2>
+  <ul class="groups">
+    {% for group, names in groups %}<li><strong>Riege {{ group }}:</strong> {{ names|join:", " }}</li>{% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

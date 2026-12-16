@@ -1,0 +1,73 @@
+{% extends "competition/public_base.html" %}
+{% block title %}Einzelergebnisse{% endblock %}
+
+{% block filters %}
+<form method="get">
+  {% include "competition/_rotation_filter.html" %}
+  <label>Gerät
+    <select name="geraet" onchange="this.form.submit()">
+      <option value="">alle</option>
+      {% for value, label in column_choices %}<option value="{{ value }}" {% if column_value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit">Anzeigen</button></noscript>
+</form>
+{% endblock %}
+
+{% block content %}
+<h2>Einzelergebnisse{% if latest_rotation %} <small>nach Durchgang {{ rotation }}</small>{% endif %}</h2>
+{% if not latest_rotation %}
+  {% include "competition/_not_published.html" %}
+{% else %}
+  <nav class="team-index">
+    {% for result in teams %}<a href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
+  </nav>
+  <p class="legend">
+    Je Zelle: D · E · ND · <strong>Gesamt</strong>.
+    <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät).
+    <span class="current-sample">Hinterlegt</span>: in Durchgang {{ rotation }} geturnt.
+  </p>
+  {% for result in teams %}
+    <section class="card team-sheet" id="team-{{ result.team.pk }}">
+      <div class="title-row">
+        <h3>{{ result.rank }}. {{ result.team.name }}</h3>
+        <span class="team-total">{{ result.total }} Punkte</span>
+      </div>
+      <p class="meta pair-totals">
+        {% for label, total in result.pair_totals %}<span>{{ label }} {{ total }}</span>{% endfor %}
+      </p>
+      <div class="table-wrap">
+        <table class="sheet">
+          <thead>
+            <tr><th class="name">Turner/in</th>{% for name in column_names %}<th>{{ name }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for row in result.rows %}
+              <tr>
+                <th class="name">{{ row.gymnast.name }}</th>
+                {% for cell in row.cells %}
+                  {% if not cell.apparatus %}
+                    <td class="cell none"></td>
+                  {% else %}
+                    <td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.current %} current{% endif %}">
+                      {% if cell.routine %}
+                        <span>{{ cell.d }}</span><span>{{ cell.e }}</span><span>{{ cell.nd }}</span>
+                        <strong class="total">{{ cell.total }}</strong>
+                      {% endif %}
+                    </td>
+                  {% endif %}
+                {% endfor %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="{{ column_names|length|add:1 }}" class="muted">Keine Turner/innen an diesem Gerät.</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr><th class="name">Wertung</th>{% for total in result.column_totals %}<td><strong>{{ total }}</strong></td>{% endfor %}</tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}

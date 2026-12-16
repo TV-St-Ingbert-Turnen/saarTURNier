@@ -1,0 +1,49 @@
+{% load static %}<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Ergebnisse{% endblock %}{% if competition %} · {{ competition.name }}{% endif %} – saarTURNier</title>
+  <link rel="stylesheet" href="{% static 'competition/app.css' %}">
+  <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+</head>
+<body class="public">
+  <header class="topbar">
+    <strong class="brand">saarTURNier</strong>
+    {% if competition %}
+    <nav>
+      <a href="{% url 'competition:public_ranking' competition.pk %}{{ rotation_query }}" {% if page == 'rangliste' %}aria-current="page"{% endif %}>Mannschaften</a>
+      <a href="{% url 'competition:public_individual' competition.pk %}{{ rotation_query }}" {% if page == 'einzel' %}aria-current="page"{% endif %}>Einzelergebnisse</a>
+      <a href="{% url 'competition:public_progress' competition.pk %}" {% if page == 'ablauf' %}aria-current="page"{% endif %}>Ablauf</a>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% if competition %}
+    {# Refreshed every 10 seconds (§10), but not while a selector is open. #}
+    <div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 10s [document.activeElement.tagName !== 'SELECT']"
+         hx-select="#live" hx-swap="outerHTML">
+      <div class="title-row">
+        <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
+        {% if archived %}<span class="badge state-archived">Archiv</span>{% endif %}
+      </div>
+      <div class="filters">
+        <form method="get" action="{% url 'competition:public_index' %}">
+          <input type="hidden" name="ansicht" value="{{ page }}">
+          <label>Wettkampf
+            <select name="wettkampf" onchange="this.form.submit()">
+              {% for other in competitions %}<option value="{{ other.pk }}" {% if other.pk == competition.pk %}selected{% endif %}>{{ other.name }} ({{ other.date|date:"d.m.Y" }})</option>{% endfor %}
+            </select>
+          </label>
+          <noscript><button type="submit">Anzeigen</button></noscript>
+        </form>
+        {% block filters %}{% endblock %}
+      </div>
+      {% block content %}{% endblock %}
+    </div>
+    {% else %}
+      {% block empty %}{% endblock %}
+    {% endif %}
+  </main>
+</body>
+</html>
