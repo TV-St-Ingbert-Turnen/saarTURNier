@@ -192,6 +192,39 @@ def check_hints():
     report("INFO", "Found", ", ".join(hints) if hints else "no hints on how apps are run")
 
 
+def check_passenger():
+    """Where Passenger is built in: Apache (.htaccess works) or nginx (needs nginx directives)."""
+    import glob
+    import subprocess
+
+    tool = shutil.which("passenger-config")
+    if tool:
+        try:
+            version = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as error:
+            version = "cannot run it: {}".format(error)
+        report("INFO", "Passenger version", "{} ({})".format(version.splitlines()[0] if version else "?", tool))
+    apache = glob.glob("/etc/apache2/mods-enabled/*passenger*") + glob.glob("/etc/httpd/conf.modules.d/*passenger*")
+    report("INFO", "Passenger in Apache", ", ".join(apache) if apache else "no Apache module found (.htaccess directives will fail)")
+    nginx = glob.glob("/etc/nginx/modules-enabled/*passenger*") + glob.glob("/etc/nginx/conf.d/*passenger*")
+    for path in glob.glob("/etc/nginx/*.conf") + glob.glob("/etc/nginx/conf.d/*.conf"):
+        try:
+            with open(path) as config:
+                if "passenger" in config.read() and path not in nginx:
+                    nginx.append(path)
+        except OSError:
+            pass
+    report("INFO", "Passenger in nginx", ", ".join(nginx) if nginx else "nothing found (or not readable)")
+    try:
+        with open("/usr/local/psa/version") as plesk:
+            report("INFO", "Plesk", plesk.read().strip())
+    except OSError:
+        pass
+    passenger_env = sorted(key for key in os.environ if key.startswith("PASSENGER"))
+    if passenger_env:
+        report("INFO", "Passenger env", ", ".join(passenger_env))
+
+
 QUESTIONS = """
 Questions for the hosting provider (a script cannot check these):
   1. Can I run a Python web application (WSGI), e.g. via Passenger, a supervised
@@ -225,7 +258,7 @@ def main():
     if not os.path.isdir(directory) or not os.access(directory, os.W_OK):
         print("Directory {} does not exist or is not writable.".format(directory))
         sys.exit(2)
-    for check in (check_python, check_venv, check_resources, check_network, check_hints):
+    for check in (check_python, check_venv, check_resources, check_network, check_hints, check_passenger):
         check()
     for check in (check_sqlite, check_filesystem, check_disk):
         check(directory)
