@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from competition import services
 from competition.models import JudgesPanel, Routine, Team
+from competition.rules import Apparatus, Gender
 from competition.tests.conftest import make_competition, make_gymnast
 
 pytestmark = pytest.mark.django_db
@@ -44,7 +47,7 @@ def test_admin_list_pages_load(organizer_client, ready_competition, model):
     assert organizer_client.get(reverse(f"admin:competition_{model}_changelist")).status_code == 200
 
 
-@pytest.mark.parametrize("model", ["competition", "team", "routine"])
+@pytest.mark.parametrize("model", ["competition", "team"])
 def test_admin_add_pages_load(organizer_client, ready_competition, model):
     assert organizer_client.get(reverse(f"admin:competition_{model}_add")).status_code == 200
 
@@ -117,8 +120,8 @@ def test_printing_credentials_asks_first_then_shows_working_passwords(organizer_
         assert panel.user.check_password(password)
 
 
-def test_routine_scores_are_entered_as_points(organizer_client, ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first())
+def test_routine_scores_are_entered_as_points(organizer_client, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
     response = organizer_client.post(
         reverse("admin:competition_routine_add"),
         {"gymnast": gymnast.pk, "apparatus": "FX_W", "difficulty": "3,4", "execution": "8.25", "neutral": "0,1"},
@@ -204,3 +207,96 @@ def test_number_of_groups_reads_as_german(organizer_client, ready_competition):
     content = organizer_client.get(url).content.decode()
     assert ">1 Riege<" in content
     assert ">Riege 2<" in content  # a team's own group
+
+
+# --- Routines from the team pages, moving team members ---------------------------
+
+
+def test_routines_can_only_be_added_while_running(organizer_client, ready_competition):
+    url = reverse("admin:competition_routine_add")
+    assert organizer_client.get(url).status_code == 403
+    services.start_competition(ready_competition)
+    assert organizer_client.get(url).status_code == 200
+
+
+def test_team_and_member_rows_link_to_adding_a_routine(organizer_client, running_competition):
+    team = running_competition.teams.first()
+    gymnast = make_gymnast(team)
+    content = organizer_client.get(
+        reverse("admin:competition_competition_change", args=[running_competition.pk])
+    ).content.decode()
+    assert f"/admin/competition/routine/add/?team={team.pk}" in content
+    content = organizer_client.get(reverse("admin:competition_team_change", args=[team.pk])).content.decode()
+    assert f"/admin/competition/routine/add/?gymnast={gymnast.pk}" in content
+
+
+def test_no_routine_links_during_setup(organizer_client, ready_competition):
+    team = ready_competition.teams.first()
+    make_gymnast(team)
+    content = organizer_client.get(reverse("admin:competition_team_change", args=[team.pk])).content.decode()
+    assert "Übung erfassen" not in content
+
+
+def test_routine_form_opens_with_competition_team_and_gymnast(organizer_client, running_competition):
+    team, other_team = running_competition.teams.order_by("name")
+    gymnast = make_gymnast(team, Gender.MEN)
+    make_gymnast(team, Gender.WOMEN)
+    other = make_gymnast(other_team)
+    url = reverse("admin:competition_routine_add")
+
+    form = organizer_client.get(f"{url}?gymnast={gymnast.pk}").context["adminform"].form
+    assert form.initial["gymnast"] == str(gymnast.pk)
+    assert form.initial["team_info"] == team.name
+    assert form.initial["competition_info"] == str(running_competition)
+    assert other not in form.fields["gymnast"].queryset
+
+    form = organizer_client.get(f"{url}?team={other_team.pk}").context["adminform"].form
+    assert list(form.fields["gymnast"].queryset) == [other]
+    assert form.initial["team_info"] == other_team.name
+
+
+def test_routine_form_groups_gymnasts_by_team_and_includes_the_live_total(organizer_client, running_competition):
+    for team in running_competition.teams.all():
+        make_gymnast(team)
+    content = organizer_client.get(reverse("admin:competition_routine_add")).content.decode()
+    for team in running_competition.teams.all():
+        assert f'<optgroup label="{team.name}">' in content
+    assert "competition/routine_form.js" in content
+    assert 'name="total"' in content
+    assert "data-genders" in content
+
+
+def test_saving_a_routine_from_a_team_returns_to_the_team(organizer_client, running_competition):
+    team = running_competition.teams.first()
+    gymnast = make_gymnast(team)
+    response = organizer_client.post(
+        reverse("admin:competition_routine_add") + f"?gymnast={gymnast.pk}",
+        {"gymnast": gymnast.pk, "apparatus": "FX_W", "difficulty": "3", "execution": "8", "neutral": "0"},
+    )
+    assert response.status_code == 302
+    assert response["Location"] == reverse("admin:competition_team_change", args=[team.pk])
+
+
+def test_editing_a_routine_shows_its_total(organizer_client, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    routine = services.save_routine(
+        routine_id=uuid.uuid4(), gymnast=gymnast, apparatus=Apparatus.FLOOR_WOMEN,
+        difficulty=3400, execution=8250, neutral=100,
+    )
+    form = organizer_client.get(
+        reverse("admin:competition_routine_change", args=[routine.pk])
+    ).context["adminform"].form
+    assert form.initial["total"] == "11.55"
+    assert form.initial["difficulty"] == "3.40"
+
+
+def test_moving_a_team_member_on_the_team_page(organizer_client, ready_competition):
+    first, second = ready_competition.teams.order_by("name")
+    gymnast = make_gymnast(first)
+    url = reverse("admin:competition_team_change", args=[first.pk])
+    data = form_data(organizer_client, url)
+    data["gymnasts-0-move_to"] = second.pk
+    response = organizer_client.post(url, data)
+    assert response.status_code == 302, response.content.decode()
+    gymnast.refresh_from_db()
+    assert gymnast.team == second

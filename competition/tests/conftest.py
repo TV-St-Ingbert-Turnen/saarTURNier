@@ -43,3 +43,9 @@ def ready_competition(db) -> Competition:
     make_team(competition, "TV B")
     add_judges(competition)
     return competition
+
+
+@pytest.fixture
+def running_competition(ready_competition) -> Competition:
+    """The ready competition, started: rotation 1 is active."""
+    return services.start_competition(ready_competition)

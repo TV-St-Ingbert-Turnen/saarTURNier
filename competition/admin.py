@@ -9,8 +9,11 @@ checked in the models' clean() methods and in rules.py.
 
 from __future__ import annotations
 
+import json
+
 from django import forms
 from django.contrib import admin, messages
+from django.http import HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
@@ -24,7 +27,7 @@ from competition.models import (
     Routine,
     Team,
 )
-from competition.rules import RuleViolation, ScoreField
+from competition.rules import Apparatus, CompetitionState, RuleViolation, ScoreField
 
 
 
@@ -97,6 +100,14 @@ def competition_filter(field_path: str) -> type[CompetitionFilter]:
     return type("CompetitionFilter", (CompetitionFilter,), {"field_path": field_path})
 
 
+def _is_running(competition: Competition | None) -> bool:
+    return competition is not None and competition.state == CompetitionState.RUNNING
+
+
+def _add_routine_link(query: str):
+    return format_html('<a href="{}?{}">Übung erfassen</a>', reverse("admin:competition_routine_add"), query)
+
+
 def _changelist_url(model, competition: Competition) -> str:
     url = reverse(f"admin:competition_{model._meta.model_name}_changelist")
     return f"{url}?{CompetitionFilter.parameter_name}={competition.pk}"
@@ -120,8 +131,8 @@ class TeamInlineForm(forms.ModelForm):
 class TeamInline(admin.TabularInline):
     model = Team
     form = TeamInlineForm
-    fields = ["name", "group", "num_gymnasts"]
-    readonly_fields = ["num_gymnasts"]
+    fields = ["name", "group", "num_gymnasts", "add_routine"]
+    readonly_fields = ["num_gymnasts", "add_routine"]
     extra = 0
     show_change_link = True  # the team page holds its team members, editable while running (§4.1)
 
@@ -129,9 +140,15 @@ class TeamInline(admin.TabularInline):
     def num_gymnasts(self, obj):
         return obj.gymnasts.count() if obj.pk else ""
 
+    @admin.display(description="")
+    def add_routine(self, obj):
+        if obj.pk and _is_running(obj.competition):
+            return _add_routine_link(f"team={obj.pk}")
+        return ""
+
     def get_readonly_fields(self, request, obj=None):
         if not _in_setup(obj):
-            return ["name", "group", "num_gymnasts"]
+            return ["name", "group", "num_gymnasts", "add_routine"]
         return super().get_readonly_fields(request, obj)
 
     def has_add_permission(self, request, obj=None):
@@ -316,10 +333,53 @@ class CompetitionAdmin(admin.ModelAdmin):
 # --- Teams and team members ----------------------------------------------------
 
 
+class GymnastInlineForm(forms.ModelForm):
+    """A team member row; "Mannschaft" moves the gymnast to another team (§4.1)."""
+
+    move_to = forms.ModelChoiceField(queryset=Team.objects.none(), required=False, label="Mannschaft")
+    teams = Team.objects.none()  # the competition's teams, set by GymnastInline.get_formset
+
+    class Meta:
+        model = Gymnast
+        fields = ["name", "gender"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["move_to"].queryset = self.teams
+        self.fields["move_to"].empty_label = None
+        if self.instance.pk:
+            self.fields["move_to"].initial = self.instance.team_id
+        else:
+            # New team members join the team they are added to.
+            self.fields["move_to"].disabled = True
+            self.fields["move_to"].required = False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        move_to = cleaned_data.get("move_to")
+        if self.instance.pk and move_to is not None:
+            # Replaces the parent team, so that the model validates and saves the move.
+            cleaned_data["team"] = move_to
+        return cleaned_data
+
+
 class GymnastInline(admin.TabularInline):
     model = Gymnast
-    fields = ["name", "gender"]
+    form = GymnastInlineForm
+    fields = ["name", "gender", "move_to", "add_routine"]
+    readonly_fields = ["add_routine"]
     extra = 0
+
+    def get_formset(self, request, obj=None, **kwargs):
+        teams = Team.objects.filter(competition=obj.competition) if obj else Team.objects.none()
+        kwargs["form"] = type("GymnastInlineForm", (GymnastInlineForm,), {"teams": teams})
+        return super().get_formset(request, obj, **kwargs)
+
+    @admin.display(description="")
+    def add_routine(self, obj):
+        if obj.pk and _is_running(obj.team.competition):
+            return _add_routine_link(f"gymnast={obj.pk}")
+        return ""
 
     def has_add_permission(self, request, obj=None):
         return _editable(obj and obj.competition) and super().has_add_permission(request, obj)
@@ -427,24 +487,76 @@ class JudgesPanelAdmin(admin.ModelAdmin):
 
 
 class RoutineForm(forms.ModelForm):
-    """Scores are typed as points ("8,75") and stored in thousandths (§5.1)."""
+    """Scores are typed as points ("8,75") and stored in thousandths (§5.1).
 
+    Only gymnasts of the running competition can be chosen, grouped by team. The
+    admin preselects a team or gymnast from the link that opened the form
+    (?team= or ?gymnast=). The total is calculated live in the browser and
+    recalculated on the server (§5.2).
+    """
+
+    competition_info = forms.CharField(label="Wettkampf", required=False, disabled=True)
+    team_info = forms.CharField(label="Mannschaft", required=False, disabled=True)
     difficulty = forms.CharField(label="D")
     execution = forms.CharField(label="E")
     neutral = forms.CharField(label="Neutrale Abzüge", initial="0")
+    total = forms.CharField(
+        label="Gesamt", required=False, disabled=True, help_text="D + E − neutrale Abzüge, mindestens 0"
+    )
+
+    preset_team: str | None = None  # set by RoutineAdmin.get_form from the request
 
     class Meta:
         model = Routine
-        fields = ["gymnast", "apparatus", "difficulty", "execution", "neutral"]
+        fields = [
+            "competition_info", "team_info", "gymnast", "apparatus",
+            "difficulty", "execution", "neutral", "total",
+        ]
+
+    class Media:
+        js = ["competition/routine_form.js"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["gymnast"].queryset = Gymnast.objects.select_related("team").filter(
-            team__competition__in=Competition.objects.not_archived()
+        editing = self.instance.pk is not None and not self.instance._state.adding
+        competition = (
+            self.instance.gymnast.team.competition
+            if editing
+            else Competition.objects.filter(state=CompetitionState.RUNNING).first()
         )
-        if self.instance.pk and not self.instance._state.adding:
+        gymnasts = Gymnast.objects.select_related("team").filter(team__competition=competition)
+        preset = self._preset_gymnast()
+        team_id = preset.team_id if preset else self.preset_team
+        if team_id and not editing:
+            gymnasts = gymnasts.filter(team_id=team_id)
+        gymnasts = gymnasts.order_by("team__name", "name")
+
+        field = self.fields["gymnast"]
+        field.queryset = gymnasts
+        groups: dict[str, list[tuple[int, str]]] = {}
+        for gymnast in gymnasts:
+            groups.setdefault(gymnast.team.name, []).append((gymnast.pk, gymnast.name))
+        field.choices = [("", "---------"), *groups.items()]
+        field.widget.attrs["data-genders"] = json.dumps({str(g.pk): g.gender for g in gymnasts})
+        self.fields["apparatus"].widget.attrs["data-genders"] = json.dumps(
+            {apparatus.value: apparatus.gender.value for apparatus in Apparatus}
+        )
+
+        self.initial["competition_info"] = str(competition) if competition else ""
+        if editing:
+            self.initial["team_info"] = self.instance.gymnast.team.name
             for name in ("difficulty", "execution", "neutral"):
                 self.initial[name] = rules.format_score(getattr(self.instance, name), rules.SCORE_DECIMALS)
+            self.initial["total"] = rules.format_score(self.instance.total, rules.SCORE_DECIMALS)
+        elif team_id:
+            team = Team.objects.filter(pk=team_id).first()
+            self.initial["team_info"] = team.name if team else ""
+
+    def _preset_gymnast(self) -> Gymnast | None:
+        gymnast_id = self.initial.get("gymnast")
+        if gymnast_id and str(gymnast_id).isdigit():
+            return Gymnast.objects.filter(pk=gymnast_id).first()
+        return None
 
     def _parse(self, name: str, score_field: ScoreField) -> int:
         try:
@@ -464,13 +576,27 @@ class RoutineForm(forms.ModelForm):
 
 @admin.register(Routine)
 class RoutineAdmin(admin.ModelAdmin):
-    """Organizers may add, edit and delete routines at any time (§2.3), not in archives."""
+    """Organizers add, edit and delete routines while the competition is running (§2.3)."""
 
     form = RoutineForm
     list_display = ["gymnast", "team", "apparatus", "rotation", "d", "e", "nd", "total_display"]
     list_filter = [competition_filter("gymnast__team__competition"), "apparatus", "gymnast__team"]
     search_fields = ["gymnast__name", "gymnast__team__name"]
     list_select_related = ["gymnast__team"]
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change, **kwargs)
+        team = request.GET.get("team")
+        return type(form.__name__, (form,), {"preset_team": team if team and team.isdigit() else None})
+
+    def response_add(self, request, obj, post_url_continue=None):
+        # Opened from a team or team member: go back to the team after saving.
+        if ("team" in request.GET or "gymnast" in request.GET) and not (
+            "_addanother" in request.POST or "_continue" in request.POST
+        ):
+            self.message_user(request, f"Übung „{obj}“ wurde gespeichert.", messages.SUCCESS)
+            return HttpResponseRedirect(reverse("admin:competition_team_change", args=[obj.gymnast.team_id]))
+        return super().response_add(request, obj, post_url_continue)
 
     @admin.display(description="Mannschaft")
     def team(self, obj):
@@ -496,8 +622,14 @@ class RoutineAdmin(admin.ModelAdmin):
     def total_display(self, obj):
         return rules.format_score(obj.total)
 
+    def has_add_permission(self, request):
+        running = Competition.objects.filter(state=CompetitionState.RUNNING).exists()
+        return running and super().has_add_permission(request)
+
     def has_change_permission(self, request, obj=None):
-        return _editable(obj and obj.gymnast.team.competition) and super().has_change_permission(request, obj)
+        allowed = obj is None or _is_running(obj.gymnast.team.competition)
+        return allowed and super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
-        return _editable(obj and obj.gymnast.team.competition) and super().has_delete_permission(request, obj)
+        allowed = obj is None or _is_running(obj.gymnast.team.competition)
+        return allowed and super().has_delete_permission(request, obj)

@@ -108,8 +108,8 @@ def test_teams_are_locked_after_the_start(ready_competition):
 # --- Team members (§4.1) -------------------------------------------------------
 
 
-def test_gymnast_with_routines_can_be_renamed_but_not_deleted(ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first())
+def test_gymnast_with_routines_can_be_renamed_but_not_deleted(running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
     services.save_routine(
         routine_id=uuid.uuid4(), gymnast=gymnast, apparatus=Apparatus.FLOOR_WOMEN,
         difficulty=3000, execution=8000, neutral=0,
@@ -258,8 +258,8 @@ def _save(gymnast, apparatus=Apparatus.FLOOR_WOMEN, routine_id=None, **scores):
     )
 
 
-def test_resending_a_routine_is_idempotent(ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first())
+def test_resending_a_routine_is_idempotent(running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
     routine_id = uuid.uuid4()
     _save(gymnast, routine_id=routine_id)
     _save(gymnast, routine_id=routine_id, execution=8500)
@@ -268,8 +268,8 @@ def test_resending_a_routine_is_idempotent(ready_competition):
     assert routine.total == 11500
 
 
-def test_fourth_routine_per_team_and_apparatus_is_rejected(ready_competition):
-    team = ready_competition.teams.first()
+def test_fourth_routine_per_team_and_apparatus_is_rejected(running_competition):
+    team = running_competition.teams.first()
     for _ in range(3):
         _save(make_gymnast(team))
     with pytest.raises(RuleViolation):
@@ -277,41 +277,77 @@ def test_fourth_routine_per_team_and_apparatus_is_rejected(ready_competition):
     assert Routine.objects.count() == 3
 
 
-def test_second_routine_of_a_gymnast_on_an_apparatus_is_rejected(ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first())
+def test_second_routine_of_a_gymnast_on_an_apparatus_is_rejected(running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
     _save(gymnast)
     with pytest.raises(RuleViolation):
         _save(gymnast)
 
 
-def test_routine_on_apparatus_of_other_gender_is_rejected(ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first(), Gender.MEN)
+def test_routine_on_apparatus_of_other_gender_is_rejected(running_competition):
+    gymnast = make_gymnast(running_competition.teams.first(), Gender.MEN)
     with pytest.raises(RuleViolation):
         _save(gymnast, Apparatus.UNEVEN_BARS)
 
 
 @pytest.mark.parametrize("scores", [{"execution": 10500}, {"difficulty": -1}, {"neutral": -100}])
-def test_invalid_scores_are_rejected(ready_competition, scores):
-    gymnast = make_gymnast(ready_competition.teams.first())
+def test_invalid_scores_are_rejected(running_competition, scores):
+    gymnast = make_gymnast(running_competition.teams.first())
     with pytest.raises(RuleViolation):
         _save(gymnast, **scores)
 
 
-def test_negative_total_counts_as_zero(ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first())
+def test_negative_total_counts_as_zero(running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
     assert _save(gymnast, difficulty=0, execution=500, neutral=1000).total == 0
 
 
-def test_routine_rotation_follows_from_the_schedule(ready_competition):
-    team = ready_competition.teams.get(name="TV B")  # group 2 starts on vault
+def test_routine_rotation_follows_from_the_schedule(running_competition):
+    team = running_competition.teams.get(name="TV B")  # group 2 starts on vault
     routine = _save(make_gymnast(team, Gender.MEN), Apparatus.VAULT_MEN)
     assert routine.rotation == 1
     routine = _save(make_gymnast(team, Gender.MEN), Apparatus.FLOOR_MEN)
     assert routine.rotation == 4
 
 
-def test_routines_of_archived_competitions_are_read_only(ready_competition):
-    gymnast = make_gymnast(ready_competition.teams.first())
-    archive(ready_competition)
+def test_routines_of_archived_competitions_are_read_only(running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    archive(running_competition)
     with pytest.raises(RuleViolation):
         _save(gymnast)
+
+
+def test_routines_can_only_be_entered_while_running(ready_competition):
+    gymnast = make_gymnast(ready_competition.teams.first())
+    with pytest.raises(RuleViolation, match="während der Wettkampf läuft"):
+        _save(gymnast)
+
+
+# --- Moving team members (§4.1) -------------------------------------------------
+
+
+def test_gymnast_can_move_to_another_team_during_setup(ready_competition):
+    first, second = ready_competition.teams.order_by("name")
+    gymnast = make_gymnast(first)
+    gymnast.team = second
+    gymnast.full_clean()
+    gymnast.save()
+    assert list(second.gymnasts.all()) == [gymnast]
+
+
+def test_gymnast_cannot_move_to_another_competition(ready_competition):
+    gymnast = make_gymnast(ready_competition.teams.first())
+    archive(ready_competition)
+    other = make_competition(date=datetime.date(2028, 3, 12))
+    gymnast.team = make_team(other)
+    with pytest.raises(ValidationError):
+        gymnast.full_clean()
+
+
+def test_gymnast_with_routines_cannot_move(running_competition):
+    first, second = running_competition.teams.order_by("name")
+    gymnast = make_gymnast(first)
+    _save(gymnast)
+    gymnast.team = second
+    with pytest.raises(ValidationError):
+        gymnast.full_clean()

@@ -211,8 +211,16 @@ class Gymnast(models.Model):
             return
         _require_not_archived(self.team.competition)
         if self.pk is not None:
-            stored = Gymnast.objects.filter(pk=self.pk).values("gender", "team_id").first()
-            if stored and self.routines.exists() and (
+            stored = (
+                Gymnast.objects.filter(pk=self.pk)
+                .values("gender", "team_id", "team__competition_id")
+                .first()
+            )
+            if stored is None:
+                return
+            if stored["team__competition_id"] != self.team.competition_id:
+                raise ValidationError("Turner/innen können nur innerhalb eines Wettkampfs die Mannschaft wechseln.")
+            if self.routines.exists() and (
                 stored["gender"] != self.gender or stored["team_id"] != self.team_id
             ):
                 raise ValidationError(
@@ -339,7 +347,8 @@ class Routine(models.Model):
     def clean(self) -> None:
         if self.gymnast_id is None or not self.apparatus:
             return
-        _require_not_archived(self.gymnast.team.competition)
+        if self.gymnast.team.competition.state != CompetitionState.RUNNING:
+            raise ValidationError("Übungen können nur erfasst werden, während der Wettkampf läuft.")
         existing = list(
             Routine.objects.filter(gymnast__team_id=self.gymnast.team_id, apparatus=self.apparatus)
             .exclude(pk=self.pk)
