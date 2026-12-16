@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.8)
+# saarTURNier System – Specification (v1.9)
 
 ## Purpose
 
@@ -10,6 +10,10 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.9**
+  - Competitions over time: each competition has a name and a date; several per year are possible, but only one is not archived at any time. Each competition starts empty, and judges panel logins belong to one competition (§1, §2.2, §7.1).
+  - Public competition selector: visitors can view archived competitions (§2.1, §9.4).
+  - Walkthrough: creating the next competition (§12).
 - **v1.8**
   - Organizers have personal accounts (§2.3).
 - **v1.7**
@@ -41,8 +45,11 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ## 1. Scope & Core Assumptions
 
-- Exactly **one active competition** at a time
-- Archived competitions are **read-only via UI**
+- The system holds a series of competitions, typically one per year; several per year must be possible
+- Each competition has a **name** and a **date** (day, month and year)
+- At most **one competition is not archived** at any time. A new competition can be created only after the previous one is archived (§7.1)
+- Each competition starts empty: its teams, team members, judges panels (with their logins), judges panel pairs and routines belong to it alone. Nothing is copied from earlier competitions, and gymnasts are not linked across competitions
+- Archived competitions are **read-only via UI** and remain publicly viewable (§9.4)
 - Corrections to archived data require **direct database changes**
 - The system is **domain-specific**, not a generic scoring framework
 
@@ -57,6 +64,7 @@ This document prescribes **no frameworks or code**, only behaviour and architect
   - published scores (individual results, see §9.2)
   - team rankings (§9.2)
   - competition progress and schedule (§9.3)
+  - the same views for archived competitions (§9.4)
 - Athletes and visitors are the same role
 - Views must be usable on phones, tablets and desktops
 
@@ -69,6 +77,7 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 #### Access
 - One login **per judges panel** (no individual judge identities)
 - One tablet per judges panel
+- Judges panels and their logins belong to one competition; a new competition gets new judges panels with new logins. Logins of an archived competition no longer grant any access
 
 #### Fairness & Assignment Invariant (Critical)
 
@@ -127,7 +136,7 @@ This leads to the assignment rules:
 - Organizer changes to routines **never change rotation state**
 
 #### Competition Setup
-- Create the competition and its rotation groups
+- Create the competition (name and date) and its rotation groups
 - Create teams; teams are distributed to rotation groups automatically (§3.2), and organizers may move teams between groups
 - Manage team members (gymnasts with name and gender):
   - by hand in the system, **and**
@@ -316,6 +325,8 @@ The apparatus pair state is **derived** and has no independent transitions.
 SETUP → RUNNING → ARCHIVED
 ```
 
+- **Creating a competition** (organizer action)
+  - Allowed only when every other competition is ARCHIVED (§1); the new competition starts in SETUP
 - **SETUP**
   - Organizers create teams, rotation groups, team members and judges panels, form judges panel pairs and assign them to apparatus pairs
   - Teams can be added, moved between groups and deleted
@@ -479,6 +490,14 @@ A single public view of where the competition stands. It also serves as the sche
 - For the active rotation, which apparatus pairs are already completed
 - No scores are shown here; scores appear only through publication (§9.1)
 
+### 9.4 Competition Selector & Archive
+
+- The public views (§9.2, §9.3) offer a selector for all competitions, labelled with name and date
+- The default is the competition that is not archived; if there is none, the most recent archived competition
+- Each competition has its own stable address, so that results can be linked
+- For an archived competition, the views show its final state; the rotation selector works as in §9.2
+- This replaces the current results archive (one page per year)
+
 ---
 
 ## 10. Offline & Real-Time Behavior
@@ -511,8 +530,9 @@ A single public view of where the competition stands. It also serves as the sche
 - Generic, configurable gymnastics rules engine
 - Tie-break rules (shared ranks only)
 
-Possible future feature (not part of this specification):
+Possible future features (not part of this specification):
 - Team self-registration, where one representative of a team creates the team and registers its team members
+- Copying teams, team members or judges panels from an earlier competition
 
 ---
 
@@ -536,7 +556,8 @@ It uses 2 rotation groups, so that idle apparatus pairs are covered.
 13. The organizer adds a routine to rotation 1 after it has ended; the public views show the correction with the next refresh
 14. The organizer adds a late substitute to a team's members; deleting a gymnast who has routines is rejected, renaming works
 15. Rotations 2 to 4 run the same way; the rotation selector shows the results up to the selected rotation and offers no rotation beyond the latest published one
-16. After rotation 4 is ended, the organizer closes the competition, and it becomes read-only
+16. After rotation 4 is ended, the organizer closes the competition, and it becomes read-only; the judges panel logins no longer grant access
+17. The organizer creates the next competition with a new date; creating it before the previous one was closed would have been rejected. The public views now default to the new competition and still offer the archived one in the competition selector
 
 ---
 

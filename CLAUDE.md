@@ -45,7 +45,7 @@ The scale is small: about 15 teams, about 20 judges, up to 300 viewers, about 50
 - **Fixed rules live in code, not in database tables**: the 8 apparatus, the 4 apparatus pairs, and the rotation order.
 - **Derive state instead of storing it**, wherever the spec defines it as derived (see below).
 - **Prefer plain code over frameworks and abstractions.** Aggregation of a few hundred rows is done in application code, not clever SQL.
-- **No feature beyond the spec.** In particular, no audit log or score history (explicit non-goal), no tie-breaks, no multi-competition support, no configurable rules engine, no team self-registration (possible future feature only).
+- **No feature beyond the spec.** In particular, no audit log or score history (explicit non-goal), no tie-breaks, no concurrent competitions (a series over time is supported, see spec §1), no configurable rules engine, no team self-registration (possible future feature only).
 
 ## Domain cheat sheet (summary of the spec; check it for details)
 
@@ -63,7 +63,8 @@ The scale is small: about 15 teams, about 20 judges, up to 300 viewers, about 50
 - **Roles:** visitors (no login, see published scores only), judges panels (one login per panel; act only on the apparatus they cover in the active rotation, and only while it is OPEN), organizers (start the competition, end rotations, and may add, edit and delete routines at any time within the routine limits; routine changes never change state).
 - **Offline:** judges' tablets buffer score submissions locally and retry. Submissions must be idempotent (client-generated routine IDs).
 - **Results views:** individual results (per team, one row per gymnast, D/E/neutral/Total per apparatus, counting scores marked) and a team ranking (rank, team, pair subtotals, points). Both have a rotation selector (default and maximum: the latest published rotation) and show everything published up to the selected rotation. A separate public progress view shows rotation states and serves as the schedule. See spec §9.2–9.3.
-- **Archive:** once closed, a competition is read-only in the UI.
+- **Competitions over time:** each competition has a name and a date; several per year are possible, but at most one is not archived. Each starts empty (no copying from earlier ones); judges panel logins belong to one competition.
+- **Archive:** once closed, a competition is read-only in the UI and stays publicly viewable via a competition selector.
 
 ## Working conventions
 
