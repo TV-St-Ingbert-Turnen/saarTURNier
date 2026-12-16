@@ -1,8 +1,12 @@
+#!/usr/bin/env python3
 """Check whether a webspace or server can run saarTURNier.
 
 Run it on the host (for example over SSH) with the Python you would use:
 
     python3 check_hosting.py [directory]
+
+Without SSH, upload it as a CGI script and open it in the browser; the directory is
+then the script's own one, or ?dir=/some/path.
 
 `directory` is where the database would live (default: the current directory); the
 script writes a few small test files there and removes them again. It needs only the
@@ -201,8 +205,23 @@ Questions for the hosting provider (a script cannot check these):
 """
 
 
+def cgi_directory():
+    from urllib.parse import parse_qs
+
+    query = parse_qs(os.environ.get("QUERY_STRING", ""))
+    return query.get("dir", [os.path.dirname(os.path.abspath(__file__))])[0]
+
+
 def main():
-    directory = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
+    if os.environ.get("GATEWAY_INTERFACE"):  # run by the web server (CGI)
+        print("Content-Type: text/plain; charset=utf-8\n", flush=True)
+        sys.stderr = sys.stdout
+        report("INFO", "Web server", "{} runs this script as CGI ({})".format(
+            os.environ.get("SERVER_SOFTWARE", "unknown"), os.environ.get("GATEWAY_INTERFACE")))
+        report("INFO", "User", "the script runs as uid {}".format(os.getuid() if hasattr(os, "getuid") else "?"))
+        directory = os.path.abspath(cgi_directory())
+    else:
+        directory = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.getcwd())
     if not os.path.isdir(directory) or not os.access(directory, os.W_OK):
         print("Directory {} does not exist or is not writable.".format(directory))
         sys.exit(2)
@@ -229,4 +248,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # show the error in the browser instead of "500 Internal Server Error"
+        import traceback
+
+        traceback.print_exc(file=sys.stdout)
