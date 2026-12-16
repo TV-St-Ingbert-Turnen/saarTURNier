@@ -11,6 +11,7 @@ class SaarTurnierAdminSite(admin.AdminSite):
     site_header = "saarTURNier"
     site_title = "saarTURNier"
     index_title = "Verwaltung"
+    site_url = None  # no public site yet; the header links to the competition control instead
 
     def get_app_list(self, request, app_label=None):
         app_list = super().get_app_list(request, app_label)

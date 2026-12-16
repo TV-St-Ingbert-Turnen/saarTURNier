@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Wettkampfsteuerung{% endblock %} – saarTURNier</title>
+  <link rel="stylesheet" href="{% static 'competition/app.css' %}">
+  <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <strong class="brand">saarTURNier</strong>
+    <nav>
+      <a href="{% url 'competition:control' %}" {% if request.resolver_match.url_name == 'control' %}aria-current="page"{% endif %}>Steuerung</a>
+      <a href="{% url 'competition:scores' %}" {% if request.resolver_match.url_name == 'scores' %}aria-current="page"{% endif %}>Übungen</a>
+      <a href="{% url 'admin:index' %}">Verwaltung</a>
+      <form method="post" action="{% url 'admin:logout' %}" class="inline">
+        {% csrf_token %}<button type="submit" class="link">Abmelden</button>
+      </form>
+    </nav>
+  </header>
+  <main>
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

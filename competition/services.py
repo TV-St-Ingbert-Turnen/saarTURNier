@@ -116,17 +116,42 @@ def start_competition(competition: Competition) -> Competition:
     return _transition(competition, lambda c, status: status.start(setup_problems(c)))
 
 
-def complete_apparatus(competition: Competition, apparatus: Apparatus) -> Competition:
-    return _transition(competition, lambda c, status: status.complete_apparatus(apparatus))
+def _expect_rotation(status: CompetitionStatus, expected_rotation: int | None) -> None:
+    """Guard against stale pages and double clicks: the action was meant for this rotation."""
+    if expected_rotation is not None and status.active_rotation != expected_rotation:
+        raise RuleViolation(
+            f"Durchgang {expected_rotation} ist nicht mehr aktiv. Die Seite war nicht mehr aktuell."
+        )
 
 
-def reopen_apparatus(competition: Competition, apparatus: Apparatus) -> Competition:
-    return _transition(competition, lambda c, status: status.reopen_apparatus(apparatus))
+def complete_apparatus(
+    competition: Competition, apparatus: Apparatus, expected_rotation: int | None = None
+) -> Competition:
+    def change(c, status):
+        _expect_rotation(status, expected_rotation)
+        return status.complete_apparatus(apparatus)
+
+    return _transition(competition, change)
 
 
-def end_rotation(competition: Competition) -> Competition:
+def reopen_apparatus(
+    competition: Competition, apparatus: Apparatus, expected_rotation: int | None = None
+) -> Competition:
+    def change(c, status):
+        _expect_rotation(status, expected_rotation)
+        return status.reopen_apparatus(apparatus)
+
+    return _transition(competition, change)
+
+
+def end_rotation(competition: Competition, expected_rotation: int | None = None) -> Competition:
     """Publish the active rotation and start the next one (§7.6)."""
-    return _transition(competition, lambda c, status: status.end_rotation())
+
+    def change(c, status):
+        _expect_rotation(status, expected_rotation)
+        return status.end_rotation()
+
+    return _transition(competition, change)
 
 
 def close_competition(competition: Competition) -> Competition:

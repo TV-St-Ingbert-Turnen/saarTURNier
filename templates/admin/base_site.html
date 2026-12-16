@@ -15,3 +15,5 @@
   }
 </style>
 {% endblock %}
+
+{% block userlinks %}<a href="{% url 'competition:control' %}">Wettkampfsteuerung</a> / {{ block.super }}{% endblock %}

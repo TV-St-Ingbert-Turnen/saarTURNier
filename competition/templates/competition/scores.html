@@ -1,0 +1,62 @@
+{% extends "competition/organizer_base.html" %}
+
+{% block title %}Übungen{% endblock %}
+
+{% block content %}
+<div class="title-row">
+  <h1>Übungen{% if competition %} <small>{{ competition }}</small>{% endif %}</h1>
+  {% if running %}<a class="button primary" href="{% url 'admin:competition_routine_add' %}">Übung erfassen</a>{% endif %}
+</div>
+
+<form method="get" class="filters">
+  <label>Durchgang
+    <select name="rotation" onchange="this.form.submit()">
+      <option value="">alle</option>
+      {% for number in rotation_choices %}<option value="{{ number }}" {% if rotation == number|stringformat:"d" %}selected{% endif %}>{{ number }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Gerät
+    <select name="apparatus" onchange="this.form.submit()">
+      <option value="">alle</option>
+      {% for value, label in apparatus_choices %}<option value="{{ value }}" {% if apparatus == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit">Filtern</button></noscript>
+</form>
+
+{# Refreshed every 2 seconds (§10), keeping the filters. #}
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML">
+  {% if rows %}
+    <div class="table-wrap">
+      <table class="scores">
+        <thead>
+          <tr>
+            <th>Durchgang</th><th>Gerät</th><th>Mannschaft</th><th>Turner/in</th>
+            <th class="num">D</th><th class="num">E</th><th class="num">ND</th><th class="num">Gesamt</th>
+            <th>Status</th>{% if running %}<th></th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td>{{ row.rotation }}</td>
+              <td>{{ row.apparatus.label }}</td>
+              <td>{{ row.routine.gymnast.team.name }}</td>
+              <td>{{ row.routine.gymnast.name }}</td>
+              <td class="num">{{ row.d }}</td>
+              <td class="num">{{ row.e }}</td>
+              <td class="num">{{ row.nd }}</td>
+              <td class="num"><strong>{{ row.total }}</strong></td>
+              <td>{% if row.published %}veröffentlicht{% else %}<span class="muted">nicht veröffentlicht</span>{% endif %}</td>
+              {% if running %}<td><a href="{% url 'admin:competition_routine_change' row.routine.pk %}">bearbeiten</a></td>{% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">{{ rows|length }} Übung{{ rows|length|pluralize:"en" }}</p>
+  {% else %}
+    <p>Keine Übungen{% if rotation or apparatus %} für diese Auswahl{% endif %}.</p>
+  {% endif %}
+</div>
+{% endblock %}

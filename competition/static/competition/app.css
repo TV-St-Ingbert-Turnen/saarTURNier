@@ -1,0 +1,69 @@
+/* saarTURNier: shared styles for organizer pages. Plain CSS, no build step. */
+
+:root {
+  --bg: #f5f6f8;
+  --card: #fff;
+  --text: #1d2330;
+  --muted: #667085;
+  --border: #d9dde5;
+  --primary: #1f5fa8;
+  --primary-text: #fff;
+  --ok: #1e7b45;
+  --ok-bg: #e3f4ea;
+  --open: #9a5b00;
+  --open-bg: #fff1d6;
+  --idle-bg: #eceef2;
+  --error: #b42318;
+  --error-bg: #fde8e7;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.5rem; margin: 0.5rem 0; }
+h2 { font-size: 1.2rem; margin: 0 0 0.6rem; }
+h3 { font-size: 1.05rem; margin: 0 0 0.3rem; }
+small, .muted, .meta, .hint { color: var(--muted); font-weight: normal; }
+.meta { margin: 0 0 0.4rem; font-size: 0.9rem; }
+a { color: var(--primary); }
+
+.topbar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.6rem 1rem; background: var(--text); color: #fff; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.topbar a, .topbar .link { color: #fff; text-decoration: none; opacity: 0.85; }
+.topbar a[aria-current="page"] { opacity: 1; text-decoration: underline; }
+.inline { display: inline; margin: 0; }
+
+.title-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.links { margin-top: 0; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+
+button, .button { display: inline-block; font: inherit; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer; text-decoration: none; }
+button.primary, .button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+button.small { padding: 0.25rem 0.6rem; font-size: 0.9rem; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.link { background: none; border: none; padding: 0; }
+
+.badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem; background: var(--idle-bg); }
+.badge.apparatus-open, .badge.rotation-active, .badge.state-running { background: var(--open-bg); color: var(--open); }
+.badge.apparatus-completed, .badge.rotation-completed { background: var(--ok-bg); color: var(--ok); }
+.state-archived { background: var(--idle-bg); }
+
+.messages { list-style: none; padding: 0; margin: 0 0 1rem; }
+.messages li { padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 0.4rem; background: var(--ok-bg); color: var(--ok); }
+.messages li.error { background: var(--error-bg); color: var(--error); }
+.problems { color: var(--error); }
+
+.pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; }
+.pair { border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; }
+.pair.done { border-color: var(--ok); }
+.apparatus { border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.5rem; }
+.counts { margin: 0 0 0.4rem; padding-left: 1.1rem; font-size: 0.95rem; }
+
+table { border-collapse: collapse; width: 100%; background: var(--card); }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.schedule tr.rotation-active { background: var(--open-bg); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 1rem; }
+.filters select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; }

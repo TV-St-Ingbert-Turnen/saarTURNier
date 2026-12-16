@@ -1,0 +1,121 @@
+{% extends "competition/organizer_base.html" %}
+
+{% block content %}
+{% if not competition %}
+  <h1>Wettkampfsteuerung</h1>
+  <p>Es gibt noch keinen Wettkampf.</p>
+  <p><a class="button" href="{% url 'admin:competition_competition_add' %}">Wettkampf anlegen</a></p>
+{% else %}
+{# Refreshed every 2 seconds (§10); the server renders the whole page, htmx swaps this part. #}
+<div id="live" hx-get="{% url 'competition:control' %}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML">
+  <div class="title-row">
+    <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
+    <span class="badge state-{{ competition.state|lower }}">{{ state_label }}</span>
+  </div>
+  <p class="links">
+    <a href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a>
+    · <a href="{% url 'competition:scores' %}">Alle Übungen</a>
+  </p>
+
+  {% if competition.state == "SETUP" %}
+    <section class="card">
+      <h2>Wettkampf starten</h2>
+      {% if setup_problems %}
+        <p>Der Wettkampf kann noch nicht starten:</p>
+        <ul class="problems">{% for problem in setup_problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+        <button type="button" disabled>Wettkampf starten</button>
+      {% else %}
+        <p>Alles bereit. Mit dem Start beginnt Durchgang 1. Danach sind Mannschaften, Riegen und Kampfgerichte gesperrt.</p>
+        <form method="post" action="{% url 'competition:start' %}"
+              onsubmit="return confirm('Wettkampf jetzt starten? Mannschaften, Riegen und Kampfgerichte lassen sich danach nicht mehr ändern.')">
+          {% csrf_token %}<button type="submit" class="primary">Wettkampf starten</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if active_rotation %}
+    <section class="card">
+      <div class="title-row">
+        <h2>Durchgang {{ active_rotation }}</h2>
+        {% if ready_to_end %}
+          <form method="post" action="{% url 'competition:end_rotation' %}"
+                onsubmit="return confirm('Durchgang {{ active_rotation }} beenden? Seine Ergebnisse werden veröffentlicht{% if active_rotation < 4 %} und Durchgang {{ active_rotation|add:1 }} beginnt{% endif %}. Das lässt sich nicht rückgängig machen.')">
+            {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
+            <button type="submit" class="primary">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
+          </form>
+        {% else %}
+          <button type="button" disabled title="Erst wenn alle Geräte abgeschlossen sind">Durchgang {{ active_rotation }} beenden</button>
+        {% endif %}
+      </div>
+      {% if not ready_to_end %}<p class="hint">Der Durchgang kann beendet werden, sobald alle Kampfgerichte ihr Gerät abgeschlossen haben.</p>{% endif %}
+
+      <div class="pairs">
+        {% for pair in pairs %}
+          <article class="pair{% if pair.completed %} done{% endif %}">
+            <h3>{{ pair.label }} <small>Riege {{ pair.group }}</small></h3>
+            <p class="meta">{{ pair.teams|join:", "|default:"keine Mannschaften" }}</p>
+            {% for item in pair.apparatus %}
+              <div class="apparatus">
+                <div class="title-row">
+                  <strong>{{ item.label }}</strong>
+                  <span class="badge apparatus-{{ item.state|lower }}">{{ item.state_label }}</span>
+                </div>
+                <p class="meta">{{ item.panel }}</p>
+                <ul class="counts">
+                  {% for team, count in item.counts %}<li>{{ team }}: {{ count }} von {{ max_routines }}</li>{% endfor %}
+                </ul>
+                {% if item.state == "COMPLETED" %}
+                  <form method="post" action="{% url 'competition:reopen_apparatus' item.apparatus.value %}"
+                        onsubmit="return confirm('{{ item.label }} wieder öffnen? Das Kampfgericht kann dann wieder Wertungen ändern.')">
+                    {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
+                    <button type="submit" class="small">Wieder öffnen</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if competition.state == "RUNNING" and all_rotations_ended %}
+    <section class="card">
+      <h2>Alle Durchgänge sind beendet</h2>
+      <p>Mit dem Abschluss wird der Wettkampf archiviert und ist danach nur noch lesbar. Die Logins der Kampfgerichte gelten dann nicht mehr.</p>
+      <form method="post" action="{% url 'competition:close' %}"
+            onsubmit="return confirm('Wettkampf abschließen und archivieren? Danach lässt er sich nicht mehr ändern.')">
+        {% csrf_token %}<button type="submit" class="primary">Wettkampf abschließen</button>
+      </form>
+    </section>
+  {% endif %}
+
+  {% if competition.state == "ARCHIVED" %}
+    <section class="card">
+      <h2>Wettkampf abgeschlossen</h2>
+      <p>Dieser Wettkampf ist archiviert. Ein neuer Wettkampf kann jetzt angelegt werden.</p>
+      <p><a class="button" href="{% url 'admin:competition_competition_add' %}">Neuen Wettkampf anlegen</a></p>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Ablauf</h2>
+    <table class="schedule">
+      <thead>
+        <tr><th>Durchgang</th>{% for label in pair_labels %}<th>{{ label }}</th>{% endfor %}<th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for rotation in rotations %}
+          <tr class="rotation-{{ rotation.state|lower }}">
+            <th>{{ rotation.number }}</th>
+            {% for group in rotation.groups %}<td>{{ group }}</td>{% endfor %}
+            <td><span class="badge rotation-{{ rotation.state|lower }}">{{ rotation.state_label }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
