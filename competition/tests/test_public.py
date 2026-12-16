@@ -104,6 +104,7 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     content = response.content.decode()
     assert 'class="cell readonly counting current"' in content
     assert 'class="cell readonly current"' in content
+    assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
 
 
 def test_apparatus_filter_shows_one_column_and_its_gymnasts(client, running_competition, teams):

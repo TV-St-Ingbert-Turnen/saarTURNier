@@ -144,3 +144,4 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .public table.sheet thead th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
 .public .cell { min-width: 5.5rem; }
 .groups { padding-left: 1.2rem; }
+.cell.readonly span i { font-style: normal; font-size: 0.75rem; margin-right: 0.2rem; }

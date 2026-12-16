@@ -23,7 +23,7 @@
     {% for result in teams %}<a href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
   </nav>
   <p class="legend">
-    Je Zelle: D · E · ND · <strong>Gesamt</strong>.
+    Je Zelle: D, E, ND und <strong>Gesamt</strong>.
     <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät).
     <span class="current-sample">Hinterlegt</span>: in Durchgang {{ rotation }} geturnt.
   </p>
@@ -51,7 +51,7 @@
                   {% else %}
                     <td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.current %} current{% endif %}">
                       {% if cell.routine %}
-                        <span>{{ cell.d }}</span><span>{{ cell.e }}</span><span>{{ cell.nd }}</span>
+                        <span><i>D</i> {{ cell.d }}</span><span><i>E</i> {{ cell.e }}</span><span><i>ND</i> {{ cell.nd }}</span>
                         <strong class="total">{{ cell.total }}</strong>
                       {% endif %}
                     </td>
