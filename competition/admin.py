@@ -13,9 +13,10 @@ import json
 
 from django import forms
 from django.contrib import admin, messages
-from django.http import HttpResponseRedirect
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponseRedirect
 from django.template.response import TemplateResponse
-from django.urls import reverse
+from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from competition import rules, services
@@ -167,6 +168,7 @@ class JudgesPanelInline(admin.TabularInline):
 
     model = JudgesPanel
     verbose_name_plural = "Kampfgerichte"
+    template = "admin/competition/judgespanel_inline.html"  # adds the print link below the table
     fields = ["label", "judge_names", "login", "route"]
     readonly_fields = fields
     extra = 0
@@ -200,7 +202,7 @@ class JudgesPanelInline(admin.TabularInline):
         return _editable(obj) and super().has_change_permission(request, obj)
 
 
-def credentials_response(modeladmin, request, queryset, panels, action: str):
+def credentials_response(modeladmin, request, queryset, panels, action: str, cancel_url: str = ""):
     """Ask for confirmation, then generate new passwords and show the print sheet (§2.2)."""
     if request.POST.get("confirm") != "yes":
         return TemplateResponse(
@@ -212,6 +214,7 @@ def credentials_response(modeladmin, request, queryset, panels, action: str):
                 "queryset": queryset,
                 "panels": panels,
                 "action": action,
+                "cancel_url": cancel_url,
                 "opts": modeladmin.model._meta,
             },
         )
@@ -236,6 +239,26 @@ class CompetitionAdmin(admin.ModelAdmin):
     readonly_fields = ["state", "progress", "readiness"]
     inlines = [TeamInline, JudgesPanelInline]
     actions = ["distribute_teams", "print_credentials"]
+
+    def get_urls(self):
+        view = self.admin_site.admin_view(self.credentials_view)
+        return [
+            path("<path:object_id>/zugangsdaten/", view, name="competition_competition_credentials"),
+            *super().get_urls(),
+        ]
+
+    def credentials_view(self, request, object_id):
+        """Print the logins of one competition's judges panels, linked below its panel list."""
+        competition = self.get_object(request, object_id)
+        if competition is None:
+            raise Http404
+        if not self.has_change_permission(request, competition):
+            raise PermissionDenied
+        change_url = reverse("admin:competition_competition_change", args=[competition.pk])
+        panels = list(competition.judges_panels.select_related("competition", "user"))
+        queryset = Competition.objects.filter(pk=competition.pk)
+        response = credentials_response(self, request, queryset, panels, "", cancel_url=change_url)
+        return response or HttpResponseRedirect(change_url)
 
     def get_fieldsets(self, request, obj=None):
         main = ("name", "date", "num_groups")

@@ -120,6 +120,33 @@ def test_printing_credentials_asks_first_then_shows_working_passwords(organizer_
         assert panel.user.check_password(password)
 
 
+def test_competition_page_prints_credentials_below_its_panels(organizer_client, ready_competition):
+    change_url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    url = reverse("admin:competition_competition_credentials", args=[ready_competition.pk])
+    content = organizer_client.get(change_url).content.decode()
+    assert content.index("Kampfrichter/innen") < content.index(url)
+
+    response = organizer_client.get(url)
+    assert "werden abgemeldet" in response.content.decode()
+    assert f'href="{change_url}"' in response.content.decode()
+    assert not JudgesPanel.objects.first().user.has_usable_password()
+
+    response = organizer_client.post(url, {"confirm": "yes"})
+    credentials = response.context["credentials"]
+    assert len(credentials) == 4
+    for panel, password in credentials:
+        panel.user.refresh_from_db()
+        assert panel.user.check_password(password)
+
+
+def test_archived_competition_offers_no_credentials(organizer_client, ready_competition):
+    type(ready_competition).objects.filter(pk=ready_competition.pk).update(state="ARCHIVED")
+    url = reverse("admin:competition_competition_credentials", args=[ready_competition.pk])
+    change_url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    assert url not in organizer_client.get(change_url).content.decode()
+    assert organizer_client.post(url, {"confirm": "yes"}).status_code == 403
+
+
 def test_routine_scores_are_entered_as_points(organizer_client, running_competition):
     gymnast = make_gymnast(running_competition.teams.first())
     response = organizer_client.post(
