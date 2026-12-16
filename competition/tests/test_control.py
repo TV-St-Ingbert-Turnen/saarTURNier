@@ -180,42 +180,144 @@ def test_control_page_polls_every_two_seconds(organizer, running_competition):
     assert "competition/vendor/htmx.min.js" in content
 
 
-# --- Score overview ------------------------------------------------------------------
+# --- Score sheet --------------------------------------------------------------------
 
 
-def _routine(team, gender, apparatus, execution=8000):
+def _routine(team, gender, apparatus, execution=8000, gymnast=None):
     return services.save_routine(
-        routine_id=uuid.uuid4(), gymnast=make_gymnast(team, gender), apparatus=apparatus,
+        routine_id=uuid.uuid4(), gymnast=gymnast or make_gymnast(team, gender), apparatus=apparatus,
         difficulty=3000, execution=execution, neutral=0,
     )
 
 
-def test_score_overview_filters_by_rotation_and_apparatus(organizer, running_competition):
-    team_a = running_competition.teams.get(group=1)
-    _routine(team_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN)  # group 1: rotation 1
-    _routine(team_a, Gender.MEN, Apparatus.VAULT_MEN)  # group 1: rotation 2
+def _cells(response, team):
+    sheet = next(s for s in response.context["sheets"] if s.team == team)
+    return {(row.gymnast.name, i): cell for row in sheet.rows for i, cell in enumerate(row.cells)}, sheet
+
+
+def test_score_sheet_has_one_table_per_team_with_six_columns(organizer, running_competition):
+    response = organizer.get(reverse("competition:scores"))
+    assert response.context["column_names"] == ["Boden", "Sprung", "Barren", "Reck", "Stufenbarren", "Schwebebalken"]
+    assert [s.team.group for s in response.context["sheets"]] == [1, 2]  # ordered by group
+
+
+def test_cells_belong_to_the_gymnasts_own_apparatus(organizer, running_competition):
+    team = running_competition.teams.get(group=1)
+    make_gymnast(team, Gender.MEN, name="Max")
+    make_gymnast(team, Gender.WOMEN, name="Eva")
+    cells, _ = _cells(organizer.get(reverse("competition:scores")), team)
+    assert cells[("Max", 0)].apparatus == Apparatus.FLOOR_MEN
+    assert cells[("Eva", 0)].apparatus == Apparatus.FLOOR_WOMEN
+    assert cells[("Max", 4)].apparatus is None  # uneven bars: women only
+    assert cells[("Eva", 2)].apparatus is None  # parallel bars: men only
+    assert cells[("Max", 2)].rotation == 4  # group 1: parallel bars (pair 4) in rotation 4
+
+
+def test_counting_scores_and_subtotals(organizer, running_competition):
+    team = running_competition.teams.get(group=1)
+    for execution in (8000, 9000, 7000):  # totals 11, 12, 10: the best two count
+        _routine(team, Gender.WOMEN, Apparatus.FLOOR_WOMEN, execution)
+    _routine(team, Gender.MEN, Apparatus.FLOOR_MEN, 8500)
+    cells, sheet = _cells(organizer.get(reverse("competition:scores")), team)
+    counting = sorted(c.total for c in cells.values() if c.routine and c.counting)
+    assert counting == ["11.00", "11.50", "12.00"]
+    assert sheet.summaries[0].subtotal == "34.50"  # floor: women 23.00 + men 11.50
+    assert sheet.summaries[0].counts == ["w 3/3", "m 1/3"]
+    assert sheet.total == "34.50"
+
+
+def test_rotation_and_column_filters(organizer, running_competition):
+    team = running_competition.teams.get(group=1)
+    make_gymnast(team, Gender.WOMEN, name="Eva")
     url = reverse("competition:scores")
+    cells, _ = _cells(organizer.get(url + "?rotation=2"), team)
+    assert cells[("Eva", 1)].visible and cells[("Eva", 1)].editable  # vault: rotation 2 for group 1
+    assert not cells[("Eva", 0)].visible and not cells[("Eva", 0)].editable
+    response = organizer.get(url + "?column=4")
+    assert response.context["column_names"] == ["Stufenbarren"]
+    cells, _ = _cells(response, team)
+    assert cells[("Eva", 0)].apparatus == Apparatus.UNEVEN_BARS
 
-    assert len(organizer.get(url).context["rows"]) == 2
-    rows = organizer.get(url + "?rotation=2").context["rows"]
-    assert [row.apparatus for row in rows] == [Apparatus.VAULT_MEN]
-    rows = organizer.get(url + "?apparatus=FX_W").context["rows"]
-    assert [row.rotation for row in rows] == [1]
-    assert organizer.get(url + "?rotation=3").context["rows"] == []
 
-
-def test_score_overview_shows_scores_and_publication(organizer, running_competition):
-    team_a = running_competition.teams.get(group=1)
-    routine = _routine(team_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, execution=8250)
+def test_sheet_is_read_only_unless_running(organizer, ready_competition):
+    make_gymnast(ready_competition.teams.first())
     content = organizer.get(reverse("competition:scores")).content.decode()
-    assert "11.25" in content
-    assert "nicht veröffentlicht" in content
-    assert reverse("admin:competition_routine_change", args=[routine.pk]) in content
+    assert "score-cell" not in content
+    assert 'hx-trigger="every 2s' in content
 
-    complete_all(running_competition)
-    post(organizer, "end_rotation", rotation=1)
-    rows = organizer.get(reverse("competition:scores")).context["rows"]
-    assert rows[0].published
+
+def save(client, gymnast, apparatus, d="", e="", nd=""):
+    return client.post(
+        reverse("competition:save_cell"),
+        {"gymnast": gymnast.pk, "apparatus": apparatus, "d": d, "e": e, "nd": nd},
+    )
+
+
+def test_saving_a_cell_creates_and_changes_a_routine(organizer, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    response = save(organizer, gymnast, "FX_W", "3,4", "8.25", "0,1")
+    assert response.status_code == 200
+    routine = gymnast.routines.get()
+    assert (routine.difficulty, routine.execution, routine.neutral) == (3400, 8250, 100)
+    assert "11.55" in response.content.decode()
+    save(organizer, gymnast, "FX_W", "3.4", "8.5", "")
+    routine.refresh_from_db()
+    assert (routine.execution, routine.neutral, routine.total) == (8500, 0, 11900)
+    assert gymnast.routines.count() == 1
+
+
+def test_emptying_a_cell_deletes_the_routine(organizer, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    save(organizer, gymnast, "FX_W", "3", "8")
+    save(organizer, gymnast, "FX_W")
+    assert not gymnast.routines.exists()
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        (("3", "10.5", ""), "E muss zwischen 0 und 10"),
+        (("3", "", ""), "Bitte D und E angeben"),
+        (("3", "8.255", ""), "höchstens 2 Nachkommastellen"),
+        (("abc", "8", ""), "keine Zahl"),
+    ],
+)
+def test_invalid_input_is_shown_in_the_cell(organizer, running_competition, values, message):
+    gymnast = make_gymnast(running_competition.teams.first())
+    response = save(organizer, gymnast, "FX_W", *values)
+    content = response.content.decode()
+    assert message in content
+    assert "has-error" in content
+    assert f'value="{values[1]}"' in content  # the typed input is kept
+    assert not gymnast.routines.exists()
+
+
+def test_routine_limit_applies_in_the_sheet(organizer, running_competition):
+    team = running_competition.teams.first()
+    for _ in range(3):
+        _routine(team, Gender.WOMEN, Apparatus.FLOOR_WOMEN)
+    fourth = make_gymnast(team)
+    assert "bereits 3 Übungen" in save(organizer, fourth, "FX_W", "3", "8").content.decode()
+
+
+def test_cells_cannot_be_saved_unless_running(organizer, ready_competition):
+    gymnast = make_gymnast(ready_competition.teams.first())
+    content = save(organizer, gymnast, "FX_W", "3", "8").content.decode()
+    assert "während der Wettkampf läuft" in content
+    assert not gymnast.routines.exists()
+
+
+def test_unknown_cells_are_rejected(organizer, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    assert save(organizer, gymnast, "XX", "3", "8").status_code == 400
+    assert organizer.post(reverse("competition:save_cell"), {"gymnast": "999", "apparatus": "FX_W"}).status_code == 400
+
+
+def test_judges_panels_cannot_save_cells(client, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    client.force_login(running_competition.judges_panels.first().user)
+    assert save(client, gymnast, "FX_W", "3", "8").status_code == 302
+    assert not gymnast.routines.exists()
 
 
 def test_admin_header_links_to_the_control(organizer):

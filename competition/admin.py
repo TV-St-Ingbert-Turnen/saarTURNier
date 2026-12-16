@@ -514,7 +514,7 @@ class RoutineForm(forms.ModelForm):
         ]
 
     class Media:
-        js = ["competition/routine_form.js"]
+        js = ["competition/scores.js", "competition/routine_form.js"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

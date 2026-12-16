@@ -67,3 +67,30 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 1rem; }
 .filters select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; }
+
+/* Score sheet: one table per team, like the public results (§9.2) */
+.team-index { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-bottom: 0.5rem; font-size: 0.95rem; }
+.legend { color: var(--muted); font-size: 0.9rem; }
+.counting-sample { font-weight: 700; color: var(--text); }
+.unpublished-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
+.team-total { font-weight: 700; font-size: 1.1rem; }
+table.sheet th, table.sheet td { border: 1px solid var(--border); vertical-align: top; }
+table.sheet thead th { text-align: center; background: var(--idle-bg); }
+table.sheet th.name { text-align: left; white-space: nowrap; }
+table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-align: center; }
+.cell { position: relative; min-width: 7.5rem; padding: 0.3rem 0.4rem 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.cell.none { background: repeating-linear-gradient(45deg, #fafafa, #fafafa 6px, #f0f1f4 6px, #f0f1f4 12px); }
+.cell.filtered { background: #fafafa; }
+.cell.unpublished { background: var(--open-bg); }
+.cell.readonly span:not(.rotation-mark) { display: block; color: var(--muted); }
+.cell .total { display: block; margin-top: 0.15rem; font-weight: 400; }
+.cell.counting .total { font-weight: 700; }
+.cell.counting { box-shadow: inset 3px 0 0 var(--ok); }
+.rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
+.score-cell { margin: 0; }
+.score-cell label { display: flex; justify-content: flex-end; align-items: center; gap: 0.3rem; margin-bottom: 0.1rem; }
+.score-cell label span { font-size: 0.75rem; color: var(--muted); }
+.score-cell input { width: 4.2rem; font: inherit; text-align: right; padding: 0.1rem 0.25rem; border: 1px solid var(--border); border-radius: 4px; }
+.cell.dirty { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cell.has-error { outline-color: var(--error); }
+.cell-error { margin: 0.2rem 0 0; color: var(--error); font-size: 0.8rem; text-align: left; white-space: normal; max-width: 12rem; }

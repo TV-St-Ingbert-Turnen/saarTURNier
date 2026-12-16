@@ -1,36 +1,12 @@
 // Routine form in the admin (spec §5.2): live total, and apparatus and team matching the gymnast.
-// The server recalculates and validates everything; this script only helps while typing.
+// The arithmetic is in scores.js; the server recalculates and validates everything.
 (function () {
   "use strict";
 
-  const SCALE = 1000; // scores are thousandths, as on the server
-  const DECIMALS = 2;
-
-  // "8,75" or "8.75" -> 8750; "" -> null; anything else -> NaN
-  function parseScore(text) {
-    const value = text.trim().replace(",", ".");
-    if (value === "") return null;
-    const pattern = new RegExp("^\\d+(\\.\\d{1," + DECIMALS + "})?$");
-    if (!pattern.test(value)) return NaN;
-    const [whole, fraction = ""] = value.split(".");
-    return Number(whole) * SCALE + Number(fraction.padEnd(3, "0"));
-  }
-
-  function formatScore(thousandths) {
-    return (thousandths / SCALE).toFixed(DECIMALS);
-  }
-
   function updateTotal(form) {
-    const d = parseScore(form.difficulty.value);
-    const e = parseScore(form.execution.value);
-    const nd = parseScore(form.neutral.value) ?? 0;
-    let text = "";
-    if (d !== null && e !== null) {
-      if ([d, e, nd].some(Number.isNaN)) text = "ungültige Eingabe";
-      else if (e > 10 * SCALE) text = "E darf höchstens 10 sein";
-      else text = formatScore(Math.max(0, d + e - nd));
-    }
-    form.total.value = text;
+    form.total.value = window.saarScores.totalText(
+      form.difficulty.value, form.execution.value, form.neutral.value
+    );
   }
 
   function updateGymnast(form) {

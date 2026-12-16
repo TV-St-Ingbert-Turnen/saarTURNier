@@ -7,6 +7,7 @@ is sent along, so that a stale page or a double click cannot end two rotations.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 
 from django.contrib import messages
@@ -16,8 +17,8 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from competition import rules, services
-from competition.models import Competition, Routine
+from competition import rules, scoresheet, services
+from competition.models import Competition, Gymnast, Routine
 from competition.rules import (
     APPARATUS_PAIRS,
     Apparatus,
@@ -26,6 +27,7 @@ from competition.rules import (
     Gender,
     RotationState,
     RuleViolation,
+    ScoreField,
 )
 
 COMPETITION_STATE_LABELS = {
@@ -229,70 +231,97 @@ def close(request: HttpRequest) -> HttpResponse:
     return _run(request, services.close_competition, "Der Wettkampf ist abgeschlossen und archiviert.")
 
 
-# --- Score overview ------------------------------------------------------------
-
-
-@dataclass
-class ScoreRow:
-    routine: Routine
-    rotation: int
-    published: bool
-
-    @property
-    def apparatus(self) -> Apparatus:
-        return Apparatus(self.routine.apparatus)
-
-    @property
-    def d(self) -> str:
-        return rules.format_score(self.routine.difficulty)
-
-    @property
-    def e(self) -> str:
-        return rules.format_score(self.routine.execution)
-
-    @property
-    def nd(self) -> str:
-        return rules.format_score(self.routine.neutral)
-
-    @property
-    def total(self) -> str:
-        return rules.format_score(self.routine.total)
+# --- Score sheet ----------------------------------------------------------------
 
 
 @organizer_required
 def scores(request: HttpRequest) -> HttpResponse:
-    """All scores of the competition, filterable by rotation and apparatus (§2.3)."""
+    """All scores of the competition, one table per team like the results (§9.2), editable
+    while the competition runs; filterable by rotation and apparatus column (§2.3)."""
     competition = _control_competition()
     rotation = request.GET.get("rotation", "")
-    apparatus = request.GET.get("apparatus", "")
-    rows: list[ScoreRow] = []
-    if competition is not None:
-        published = competition.status.latest_published_rotation
-        routines = Routine.objects.filter(gymnast__team__competition=competition).select_related("gymnast__team")
-        if apparatus in Apparatus._value2member_map_:
-            routines = routines.filter(apparatus=apparatus)
-        for routine in routines:
-            row = ScoreRow(routine, routine.rotation, routine.rotation <= published)
-            if rotation.isdigit() and row.rotation != int(rotation):
-                continue
-            rows.append(row)
-        order = list(Apparatus)
-        rows.sort(
-            key=lambda r: (
-                r.rotation, r.apparatus.pair, order.index(r.apparatus), r.routine.gymnast.team.name,
-                r.routine.gymnast.name,
-            )
-        )
+    column = request.GET.get("column", "")
+    rotation_filter = int(rotation) if rotation.isdigit() else None
+    columns = (
+        [int(column)] if column.isdigit() and int(column) < len(rules.RESULT_COLUMNS) else None
+    )
+    shown_columns = columns if columns is not None else list(range(len(rules.RESULT_COLUMNS)))
     return render(
         request,
         "competition/scores.html",
         {
             "competition": competition,
             "running": competition is not None and competition.state == CompetitionState.RUNNING,
-            "rows": rows,
+            "sheets": scoresheet.team_sheets(competition, rotation_filter, columns) if competition else [],
+            "column_names": [rules.RESULT_COLUMNS[c][0] for c in shown_columns],
             "rotation": rotation,
-            "apparatus": apparatus,
+            "column": column,
             "rotation_choices": range(1, rules.NUM_ROTATIONS + 1),
-            "apparatus_choices": [(a.value, a.label) for a in sorted(Apparatus, key=lambda a: (a.pair, a.gender != Gender.WOMEN))],
+            "column_choices": [(str(i), name) for i, (name, _) in enumerate(rules.RESULT_COLUMNS)],
         },
     )
+
+
+def _score_field(text: str, score_field: ScoreField) -> int | None:
+    text = text.strip()
+    return rules.parse_score(text, score_field) if text else None
+
+
+@require_POST
+@organizer_required
+def save_cell(request: HttpRequest) -> HttpResponse:
+    """Save one cell of the score sheet: create, change or (all fields empty) delete a routine.
+
+    Returns the cell, with an error message if the input was rejected (§4.3, §5.1).
+    """
+    competition = Competition.objects.current()
+    gymnast_id = request.POST.get("gymnast", "")
+    gymnast = (
+        Gymnast.objects.select_related("team").filter(pk=gymnast_id, team__competition=competition).first()
+        if gymnast_id.isdigit() and competition is not None
+        else None
+    )
+    try:
+        apparatus = Apparatus(request.POST.get("apparatus", ""))
+    except ValueError:
+        apparatus = None
+    if competition is None or gymnast is None or apparatus is None:
+        return HttpResponse("Unbekannte Zelle.", status=400)
+
+    routine = Routine.objects.filter(gymnast=gymnast, apparatus=apparatus.value).first()
+    texts = {name: request.POST.get(name, "") for name in ("d", "e", "nd")}
+    error = ""
+    try:
+        if competition.state != CompetitionState.RUNNING:
+            raise RuleViolation("Übungen können nur erfasst werden, während der Wettkampf läuft.")
+        d = _score_field(texts["d"], ScoreField.DIFFICULTY)
+        e = _score_field(texts["e"], ScoreField.EXECUTION)
+        nd = _score_field(texts["nd"], ScoreField.NEUTRAL)
+        if d is None and e is None and not nd:
+            if routine is not None:
+                services.delete_routine(routine)
+                routine = None
+        elif d is None or e is None:
+            raise RuleViolation("Bitte D und E angeben (alle Felder leeren löscht die Übung).")
+        else:
+            routine = services.save_routine(
+                routine_id=routine.pk if routine else uuid.uuid4(),
+                gymnast=gymnast,
+                apparatus=apparatus,
+                difficulty=d,
+                execution=e,
+                neutral=nd or 0,
+            )
+    except RuleViolation as violation:
+        error = str(violation)
+
+    team_routines = list(
+        Routine.objects.filter(gymnast__team=gymnast.team, apparatus=apparatus.value).select_related("gymnast__team")
+    )
+    cell = scoresheet.make_cell(
+        competition, gymnast, apparatus, routine, scoresheet.counting_ids(team_routines)
+    )
+    if error:
+        cell.error = error
+        cell.values = texts  # keep what was typed
+    return render(request, "competition/_score_cell.html", {"cell": cell})

@@ -1,11 +1,16 @@
 {% extends "competition/organizer_base.html" %}
+{% load static %}
 
 {% block title %}Übungen{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'competition/scores.js' %}" defer></script>
+  <script src="{% static 'competition/score_sheet.js' %}" defer></script>
+{% endblock %}
 
 {% block content %}
 <div class="title-row">
   <h1>Übungen{% if competition %} <small>{{ competition }}</small>{% endif %}</h1>
-  {% if running %}<a class="button primary" href="{% url 'admin:competition_routine_add' %}">Übung erfassen</a>{% endif %}
 </div>
 
 <form method="get" class="filters">
@@ -16,47 +21,64 @@
     </select>
   </label>
   <label>Gerät
-    <select name="apparatus" onchange="this.form.submit()">
+    <select name="column" onchange="this.form.submit()">
       <option value="">alle</option>
-      {% for value, label in apparatus_choices %}<option value="{{ value }}" {% if apparatus == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for value, label in column_choices %}<option value="{{ value }}" {% if column == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </label>
   <noscript><button type="submit">Filtern</button></noscript>
 </form>
 
-{# Refreshed every 2 seconds (§10), keeping the filters. #}
-<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML">
-  {% if rows %}
-    <div class="table-wrap">
-      <table class="scores">
-        <thead>
-          <tr>
-            <th>Durchgang</th><th>Gerät</th><th>Mannschaft</th><th>Turner/in</th>
-            <th class="num">D</th><th class="num">E</th><th class="num">ND</th><th class="num">Gesamt</th>
-            <th>Status</th>{% if running %}<th></th>{% endif %}
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
+{% if sheets %}
+  <nav class="team-index">
+    {% for sheet in sheets %}<a href="#team-{{ sheet.team.pk }}">{{ sheet.team.name }}</a>{% endfor %}
+  </nav>
+  <p class="legend">
+    Je Zelle: D · E · ND · <strong>Gesamt</strong>.
+    <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät).
+    <span class="unpublished-sample">Hinterlegt</span>: noch nicht veröffentlicht.
+    D1–D4: Durchgang.
+    {% if running %}Speichern mit Enter oder beim Verlassen der Zelle; alle Felder leeren löscht die Übung; Esc verwirft.{% endif %}
+  </p>
+{% endif %}
+
+{# Refreshed every 2 seconds (§10), but not while a cell has unsaved input (see score_sheet.js). #}
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s [window.scoreSheetIdle ? scoreSheetIdle() : true]"
+     hx-select="#live" hx-swap="outerHTML">
+  {% for sheet in sheets %}
+    <section class="card team-sheet" id="team-{{ sheet.team.pk }}">
+      <div class="title-row">
+        <h2>{{ sheet.team.name }} <small>Riege {{ sheet.team.group }}</small></h2>
+        <span class="team-total">{{ sheet.total }} Punkte</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sheet">
+          <thead>
+            <tr><th class="name">Turner/in</th>{% for name in column_names %}<th>{{ name }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+            {% for row in sheet.rows %}
+              <tr>
+                <th class="name">{{ row.gymnast.name }} <small>{{ row.gymnast.gender|lower }}</small></th>
+                {% for cell in row.cells %}{% include "competition/_score_cell.html" %}{% endfor %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="7" class="muted">Noch keine Turner/innen.</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
             <tr>
-              <td>{{ row.rotation }}</td>
-              <td>{{ row.apparatus.label }}</td>
-              <td>{{ row.routine.gymnast.team.name }}</td>
-              <td>{{ row.routine.gymnast.name }}</td>
-              <td class="num">{{ row.d }}</td>
-              <td class="num">{{ row.e }}</td>
-              <td class="num">{{ row.nd }}</td>
-              <td class="num"><strong>{{ row.total }}</strong></td>
-              <td>{% if row.published %}veröffentlicht{% else %}<span class="muted">nicht veröffentlicht</span>{% endif %}</td>
-              {% if running %}<td><a href="{% url 'admin:competition_routine_change' row.routine.pk %}">bearbeiten</a></td>{% endif %}
+              <th class="name">Wertung</th>
+              {% for summary in sheet.summaries %}
+                <td><strong>{{ summary.subtotal }}</strong><br><small>{{ summary.counts|join:" · " }}</small></td>
+              {% endfor %}
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    <p class="muted">{{ rows|length }} Übung{{ rows|length|pluralize:"en" }}</p>
-  {% else %}
-    <p>Keine Übungen{% if rotation or apparatus %} für diese Auswahl{% endif %}.</p>
-  {% endif %}
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  {% empty %}
+    <p>{% if competition %}Noch keine Mannschaften.{% else %}Es gibt noch keinen Wettkampf.{% endif %}</p>
+  {% endfor %}
 </div>
 {% endblock %}

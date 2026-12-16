@@ -91,6 +91,26 @@ APPARATUS_PAIRS: dict[int, ApparatusPair] = {
     4: ApparatusPair(4, "Schwebebalken / Barren", Apparatus.BALANCE_BEAM, Apparatus.PARALLEL_BARS),
 }
 
+# Columns of the individual results (§9.2): Floor and Vault are shared by women and men,
+# each cell belongs to the gymnast's own apparatus.
+RESULT_COLUMNS: tuple[tuple[str, tuple[Apparatus, ...]], ...] = (
+    ("Boden", (Apparatus.FLOOR_WOMEN, Apparatus.FLOOR_MEN)),
+    ("Sprung", (Apparatus.VAULT_WOMEN, Apparatus.VAULT_MEN)),
+    ("Barren", (Apparatus.PARALLEL_BARS,)),
+    ("Reck", (Apparatus.HORIZONTAL_BAR,)),
+    ("Stufenbarren", (Apparatus.UNEVEN_BARS,)),
+    ("Schwebebalken", (Apparatus.BALANCE_BEAM,)),
+)
+
+
+def column_apparatus(column: int, gender: Gender) -> Apparatus | None:
+    """The apparatus of a result column for a gymnast of this gender, or None (empty cell)."""
+    for apparatus in RESULT_COLUMNS[column][1]:
+        if apparatus.gender == gender:
+            return apparatus
+    return None
+
+
 PAIR_NUMBERS: tuple[int, ...] = tuple(APPARATUS_PAIRS)
 NUM_ROTATIONS = 4
 MIN_GROUPS = 1

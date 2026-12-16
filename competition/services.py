@@ -19,7 +19,7 @@ from django.db.models import Count
 
 from competition import rules
 from competition.models import Competition, Gymnast, JudgesPanel, Routine, Team
-from competition.rules import Apparatus, CompetitionStatus, Gender, RuleViolation
+from competition.rules import Apparatus, CompetitionState, CompetitionStatus, Gender, RuleViolation
 
 User = get_user_model()
 
@@ -186,6 +186,13 @@ def save_routine(
             raise RuleViolation(" ".join(error.messages)) from None
         routine.save()
     return routine
+
+
+def delete_routine(routine: Routine) -> None:
+    """Routines can be deleted only while the competition is running (§2.3)."""
+    if routine.gymnast.team.competition.state != CompetitionState.RUNNING:
+        raise RuleViolation("Übungen können nur gelöscht werden, während der Wettkampf läuft.")
+    routine.delete()
 
 
 def delete_gymnast(gymnast: Gymnast) -> None:
