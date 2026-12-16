@@ -8,7 +8,7 @@ import uuid
 import pytest
 from django.urls import reverse
 
-from competition import services
+from competition import public_views, services
 from competition.models import Competition
 from competition.rules import Apparatus, Gender
 from competition.tests.conftest import make_competition, make_gymnast
@@ -187,6 +187,17 @@ def test_polling_gets_not_modified_until_something_is_published(client, running_
     assert client.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 304
 
     _end_rotation(competition)
+    assert client.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 200
+
+
+def test_a_server_restart_invalidates_cached_pages(client, running_competition, teams, monkeypatch):
+    _routine(teams[0], Gender.WOMEN, Apparatus.FLOOR_WOMEN, 8000)
+    competition = _end_rotation(running_competition)
+    url = _url("public_individual", competition)
+    etag = client.get(url)["ETag"]
+    assert client.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 304
+    # A new process (e.g. after an update that changed the page) must not confirm the old copy.
+    monkeypatch.setattr(public_views, "SERVER_INSTANCE", "restarted")
     assert client.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 200
 
 

@@ -7,6 +7,7 @@ so polls answer "304 Not Modified" without rendering while nothing changes.
 
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass
 
 from django.http import Http404, HttpRequest, HttpResponse
@@ -42,8 +43,14 @@ def index(request: HttpRequest) -> HttpResponse:
     return redirect(f"competition:{page}", competition.pk)
 
 
+# Part of every ETag, new for each server process: after a restart (e.g. an update that
+# changes the pages) browsers get the new page instead of "not modified" for their old copy.
+# With several worker processes this only costs a few extra full responses.
+SERVER_INSTANCE = secrets.token_hex(4)
+
+
 def _respond(request: HttpRequest, template: str, context: dict, etag: str) -> HttpResponse:
-    etag = f'"{etag}"'
+    etag = f'"{SERVER_INSTANCE}-{etag}"'
     response = get_conditional_response(request, etag=etag)
     if response is None:
         response = render(request, template, context)
