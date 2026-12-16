@@ -24,6 +24,9 @@ Scoring system for a team gymnastics competition. Judges panels enter scores on 
 ## Code layout
 
 - `competition/rules.py` holds the competition rules as **plain Python with no Django or database access**: schedule, panel pair assignment, routine limits, score parsing, state transitions, aggregation. Views and models call into it; keep rules out of views, templates and models.
+- `competition/models.py` stores the data; each model's `clean()` checks its rules via `rules.py`, so the admin and all forms enforce them. The competition stores only its state, ended rotations and completed apparatus; `Competition.status` turns them into a `rules.CompetitionStatus`.
+- `competition/services.py` holds actions that change state or need a lock (start, complete/reopen apparatus, end rotation, close, idempotent `save_routine`). Views call these instead of changing state themselves.
+- `competition/admin.py` is the organizer setup UI (Django admin). Setup data locks when the competition starts; archived competitions are read-only.
 - Tests live next to the code in `tests/` packages and use pytest.
 - Code, identifiers and comments are in English; the user interface is German.
 

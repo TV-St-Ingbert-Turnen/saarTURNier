@@ -164,6 +164,12 @@ def distribute_teams[T](teams: Sequence[T], num_groups: int) -> dict[int, list[T
     return groups
 
 
+def group_for_new_team(group_sizes: Mapping[int, int], num_groups: int) -> int:
+    """The group for a team added later: the smallest group (the lowest number on ties)."""
+    check_num_groups(num_groups)
+    return min(range(1, num_groups + 1), key=lambda group: (group_sizes.get(group, 0), group))
+
+
 def groups_balanced(group_sizes: Mapping[int, int], num_groups: int) -> bool:
     """True if all groups exist and their team counts differ by at most one."""
     sizes = [group_sizes.get(group, 0) for group in range(1, num_groups + 1)]

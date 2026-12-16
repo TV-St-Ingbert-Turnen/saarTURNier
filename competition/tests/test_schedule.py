@@ -10,6 +10,7 @@ from competition.rules import (
     RuleViolation,
     apparatus_in_use,
     distribute_teams,
+    group_for_new_team,
     group_on_pair,
     groups_balanced,
     pair_for_group,
@@ -94,3 +95,10 @@ def test_teams_are_distributed_evenly(num_teams, num_groups):
 def test_groups_balanced_detects_imbalance():
     assert not groups_balanced({1: 5, 2: 3}, 2)
     assert not groups_balanced({1: 2}, 2)  # group 2 is empty
+
+
+def test_new_team_goes_to_the_smallest_group():
+    assert group_for_new_team({1: 3, 2: 2, 3: 3}, 3) == 2
+    assert group_for_new_team({1: 2, 2: 2}, 2) == 1  # tie: lowest number
+    assert group_for_new_team({}, 4) == 1
+    assert group_for_new_team({1: 1, 2: 1}, 3) == 3  # group 3 is still empty
