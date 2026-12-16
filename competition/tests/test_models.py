@@ -11,18 +11,15 @@ from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
 from competition import services
-from competition.models import Competition, JudgesPanelPair, PanelPairAssignment, Routine, Team
+from django.contrib.auth import get_user_model
+
+from competition.models import Competition, Judge, Routine, Team
 from competition.rules import Apparatus, CompetitionState, Gender, RuleViolation
-from competition.tests.conftest import (
-    assign,
-    make_competition,
-    make_gymnast,
-    make_panel,
-    make_panel_pair,
-    make_team,
-)
+from competition.tests.conftest import make_competition, make_gymnast, make_team
 
 pytestmark = pytest.mark.django_db
+
+User = get_user_model()
 
 
 def archive(competition: Competition) -> None:
@@ -140,81 +137,92 @@ def test_team_members_stay_editable_while_running(ready_competition):
     gymnast.full_clean()
 
 
-# --- Judges panel pairs (§2.2) ------------------------------------------------
+# --- Judges panels, created by the system (§2.2) -------------------------------
 
 
-def test_panel_pair_needs_one_womens_and_one_mens_panel():
-    competition = make_competition()
-    pair = JudgesPanelPair(
-        competition=competition,
-        name="Falsch",
-        women_panel=make_panel(competition, Gender.MEN),
-        men_panel=make_panel(competition, Gender.MEN),
-    )
-    with pytest.raises(ValidationError) as error:
-        pair.full_clean()
-    assert "women_panel" in error.value.message_dict
+def _panels(competition):
+    return sorted((p.pair_number, p.gender) for p in competition.judges_panels.all())
 
 
-def test_panel_pair_must_use_panels_of_its_competition():
-    old = make_competition()
-    old_panel = make_panel(old, Gender.WOMEN)
-    archive(old)
-    competition = make_competition(date=datetime.date(2028, 3, 12))
-    pair = JudgesPanelPair(
-        competition=competition,
-        name="Gemischt",
-        women_panel=old_panel,
-        men_panel=make_panel(competition, Gender.MEN),
-    )
-    with pytest.raises(ValidationError):
-        pair.full_clean()
+@pytest.mark.parametrize(("num_groups", "num_panels"), [(4, 8), (3, 8), (2, 4), (1, 2)])
+def test_judges_panels_are_created_for_the_number_of_groups(num_groups, num_panels):
+    competition = make_competition(num_groups=num_groups)
+    services.sync_judges_panels(competition)
+    assert competition.judges_panels.count() == num_panels
+    assert all(not panel.user.has_usable_password() for panel in competition.judges_panels.all())
 
 
-def test_each_apparatus_pair_has_exactly_one_panel_pair():
-    competition = make_competition()
-    assign(competition, 1, make_panel_pair(competition))
-    with pytest.raises(IntegrityError), transaction.atomic():
-        assign(competition, 1, make_panel_pair(competition))
+def test_changing_the_number_of_groups_keeps_needed_panels():
+    competition = make_competition(num_groups=4)
+    services.sync_judges_panels(competition)
+    first = competition.judges_panels.get(pair_number=1, gender=Gender.WOMEN)
+    Judge.objects.create(panel=first, name="Erika")
+    competition.num_groups = 2
+    competition.save()
+    services.sync_judges_panels(competition)
+    assert _panels(competition) == [(1, "M"), (1, "W"), (2, "M"), (2, "W")]
+    assert competition.judges_panels.get(pk=first.pk).judges.get().name == "Erika"
+    assert User.objects.filter(judges_panel__isnull=True, is_superuser=False).count() == 0
 
 
-def test_assignments_are_locked_after_the_start(ready_competition):
-    services.start_competition(ready_competition)
-    ready_competition.refresh_from_db()
-    assignment = PanelPairAssignment.objects.filter(competition=ready_competition).first()
-    with pytest.raises(ValidationError):
-        assignment.full_clean()
-
-
-def test_panel_pair_routes_follow_the_schedule(ready_competition):
-    routes = services.panel_pair_routes(ready_competition)
-    assert sorted(routes.values(), key=lambda r: r[1]) == [
-        {1: 1, 2: 3, 3: 3, 4: 1},  # Floor and Bars: moves to Bars and back
-        {1: 2, 2: 2, 3: 4, 4: 4},  # Vault and Beam / Parallel Bars
+def test_panel_labels_and_routes_follow_the_number_of_groups(ready_competition):
+    panel = ready_competition.judges_panels.get(pair_number=1, gender=Gender.MEN)
+    assert panel.label == "Kampfgericht 1 Turner: Boden, Reck"
+    assert list(panel.route().values()) == [
+        Apparatus.FLOOR_MEN, Apparatus.HORIZONTAL_BAR, Apparatus.HORIZONTAL_BAR, Apparatus.FLOOR_MEN
     ]
+
+
+def test_usernames_are_unique_across_competitions():
+    old = make_competition(date=datetime.date(2027, 3, 14))
+    services.sync_judges_panels(old)
+    archive(old)
+    new = make_competition(date=datetime.date(2027, 3, 14), num_groups=1)
+    services.sync_judges_panels(new)
+    usernames = list(User.objects.filter(judges_panel__isnull=False).values_list("username", flat=True))
+    assert len(usernames) == len(set(usernames)) == 6
+    assert "2027-03-14-kg1-w-2" in usernames
+
+
+def test_panels_are_locked_after_the_start(ready_competition):
+    competition = services.start_competition(ready_competition)
+    with pytest.raises(RuleViolation):
+        services.sync_judges_panels(competition)
+
+
+def test_new_passwords_can_be_used_to_log_in(ready_competition):
+    panels = list(ready_competition.judges_panels.all())
+    credentials = services.new_passwords(panels)
+    assert len(credentials) == 4
+    panel, password = credentials[0]
+    panel.user.refresh_from_db()
+    assert panel.user.check_password(password)
+    assert len({password for _, password in credentials}) == 4
+
+
+def test_no_new_passwords_for_archived_competitions(ready_competition):
+    archive(ready_competition)
+    with pytest.raises(RuleViolation):
+        services.new_passwords(ready_competition.judges_panels.all())
 
 
 # --- Starting and state transitions (§7) ----------------------------------------
 
 
-def test_cannot_start_with_concurrent_pairs_on_one_panel_pair():
-    competition = make_competition(num_groups=2)
-    make_team(competition)
-    first, second = make_panel_pair(competition), make_panel_pair(competition)
-    assign(competition, 1, first)
-    assign(competition, 2, first)  # 1 and 2 are in use in the same rotation
-    assign(competition, 3, second)
-    assign(competition, 4, second)
-    assert services.setup_problems(competition)
+def test_cannot_start_while_a_panel_has_no_judge(ready_competition):
+    Judge.objects.filter(panel__pair_number=2).first().delete()
+    problems = services.setup_problems(ready_competition)
+    assert len(problems) == 1
+    assert "noch keine Kampfrichter/innen" in problems[0]
     with pytest.raises(RuleViolation):
-        services.start_competition(competition)
+        services.start_competition(ready_competition)
 
 
-def test_cannot_start_without_teams_or_assignments():
+def test_cannot_start_without_teams_or_judges_panels():
     competition = make_competition()
     problems = services.setup_problems(competition)
     assert any("Mannschaften" in p for p in problems)
-    assert any("Kampfrichterpaar" in p for p in problems)
+    assert any("Kampfgerichte" in p for p in problems)
 
 
 def test_full_state_cycle_is_stored(ready_competition):

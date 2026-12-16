@@ -17,7 +17,6 @@ from django.db.models import Q, Value
 
 from competition import rules
 from competition.rules import (
-    APPARATUS_PAIRS,
     Apparatus,
     CompetitionState,
     CompetitionStatus,
@@ -27,7 +26,6 @@ from competition.rules import (
 
 GENDER_CHOICES = [(Gender.WOMEN, "weiblich"), (Gender.MEN, "männlich")]
 APPARATUS_CHOICES = [(apparatus.value, apparatus.label) for apparatus in Apparatus]
-APPARATUS_PAIR_CHOICES = [(number, pair.label) for number, pair in APPARATUS_PAIRS.items()]
 STATE_CHOICES = [
     (CompetitionState.SETUP, "Vorbereitung"),
     (CompetitionState.RUNNING, "Läuft"),
@@ -219,12 +217,17 @@ class Gymnast(models.Model):
 
 
 class JudgesPanel(models.Model):
-    """A women's or men's judges panel with one login (§2.2)."""
+    """A women's or men's judges panel with one login (§2.2).
+
+    The system creates and assigns the panels: panels with the same pair number
+    form a judges panel pair, and the apparatus they judge follow from the number
+    of rotation groups (rules.default_panel_pair_assignment). See services.sync_judges_panels.
+    """
 
     competition = models.ForeignKey(
         Competition, on_delete=models.CASCADE, related_name="judges_panels", verbose_name="Wettkampf"
     )
-    name = models.CharField("Name", max_length=200)
+    pair_number = models.PositiveSmallIntegerField("Kampfrichterpaar")
     gender = models.CharField("Wertet", max_length=1, choices=GENDER_CHOICES)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -236,105 +239,47 @@ class JudgesPanel(models.Model):
     class Meta:
         verbose_name = "Kampfgericht"
         verbose_name_plural = "Kampfgerichte"
-        ordering = ["name"]
+        ordering = ["competition", "pair_number", "-gender"]  # women's panel first
         constraints = [
-            models.UniqueConstraint(fields=["competition", "name"], name="unique_judges_panel_name"),
+            models.UniqueConstraint(
+                fields=["competition", "pair_number", "gender"], name="one_panel_per_pair_and_gender"
+            ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.name} ({self.get_gender_display()})"
+        return self.label
 
-    def clean(self) -> None:
-        if self.competition_id is not None:
-            _require_not_archived(self.competition)
+    @property
+    def label(self) -> str:
+        return rules.panel_label(self.competition.num_groups, self.pair_number, Gender(self.gender))
+
+    def route(self) -> dict[int, Apparatus | None]:
+        """For each rotation, the apparatus this panel judges (None: nothing to judge)."""
+        return {
+            rotation: rules.panel_apparatus(
+                self.competition.num_groups, self.pair_number, Gender(self.gender), rotation
+            )
+            for rotation in range(1, rules.NUM_ROTATIONS + 1)
+        }
 
 
-class JudgesPanelPair(models.Model):
-    """One women's and one men's judges panel that work and move together (§2.2)."""
+class Judge(models.Model):
+    """A judge of a judges panel, recorded for information only (§2.2, §11)."""
 
-    competition = models.ForeignKey(
-        Competition, on_delete=models.CASCADE, related_name="judges_panel_pairs", verbose_name="Wettkampf"
-    )
+    panel = models.ForeignKey(JudgesPanel, on_delete=models.CASCADE, related_name="judges", verbose_name="Kampfgericht")
     name = models.CharField("Name", max_length=200)
-    women_panel = models.OneToOneField(
-        JudgesPanel,
-        on_delete=models.PROTECT,
-        related_name="pair_as_women",
-        verbose_name="Kampfgericht Turnerinnen",
-        limit_choices_to={"gender": Gender.WOMEN},
-    )
-    men_panel = models.OneToOneField(
-        JudgesPanel,
-        on_delete=models.PROTECT,
-        related_name="pair_as_men",
-        verbose_name="Kampfgericht Turner",
-        limit_choices_to={"gender": Gender.MEN},
-    )
 
     class Meta:
-        verbose_name = "Kampfrichterpaar"
-        verbose_name_plural = "Kampfrichterpaare"
-        ordering = ["name"]
-        constraints = [
-            models.UniqueConstraint(fields=["competition", "name"], name="unique_panel_pair_name"),
-        ]
+        verbose_name = "Kampfrichter/in"
+        verbose_name_plural = "Kampfrichter/innen"
+        ordering = ["id"]
 
     def __str__(self) -> str:
         return self.name
 
     def clean(self) -> None:
-        if self.competition_id is None:
-            return
-        _require_setup(self.competition, "Kampfrichterpaare")
-        errors = {}
-        for field, gender in (("women_panel", Gender.WOMEN), ("men_panel", Gender.MEN)):
-            panel = getattr(self, field, None) if getattr(self, f"{field}_id") else None
-            if panel is None:
-                continue
-            if panel.competition_id != self.competition_id:
-                errors[field] = "Das Kampfgericht gehört zu einem anderen Wettkampf."
-            elif panel.gender != gender:
-                errors[field] = "Das Kampfgericht wertet das andere Geschlecht."
-        if errors:
-            raise ValidationError(errors)
-
-
-class PanelPairAssignment(models.Model):
-    """Which judges panel pair covers an apparatus pair, for the whole competition (§2.2)."""
-
-    competition = models.ForeignKey(
-        Competition, on_delete=models.CASCADE, related_name="panel_pair_assignments", verbose_name="Wettkampf"
-    )
-    apparatus_pair = models.PositiveSmallIntegerField("Gerätepaar", choices=APPARATUS_PAIR_CHOICES)
-    panel_pair = models.ForeignKey(
-        JudgesPanelPair, on_delete=models.CASCADE, related_name="assignments", verbose_name="Kampfrichterpaar"
-    )
-
-    class Meta:
-        verbose_name = "Zuordnung Kampfrichterpaar"
-        verbose_name_plural = "Zuordnungen Kampfrichterpaare"
-        ordering = ["apparatus_pair"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["competition", "apparatus_pair"],
-                name="one_panel_pair_per_apparatus_pair",
-                violation_error_message="Jedes Gerätepaar hat genau ein Kampfrichterpaar.",
-            ),
-            models.CheckConstraint(
-                condition=Q(apparatus_pair__gte=1, apparatus_pair__lte=len(APPARATUS_PAIRS)),
-                name="apparatus_pair_in_range",
-            ),
-        ]
-
-    def __str__(self) -> str:
-        return f"{self.get_apparatus_pair_display()}: {self.panel_pair}"
-
-    def clean(self) -> None:
-        if self.competition_id is None:
-            return
-        _require_setup(self.competition, "Zuordnungen von Kampfrichterpaaren")
-        if self.panel_pair_id and self.panel_pair.competition_id != self.competition_id:
-            raise ValidationError({"panel_pair": "Das Kampfrichterpaar gehört zu einem anderen Wettkampf."})
+        if self.panel_id is not None:
+            _require_not_archived(self.panel.competition)
 
 
 class Routine(models.Model):

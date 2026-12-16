@@ -235,6 +235,60 @@ def panel_pair_route(
     return route
 
 
+def default_panel_pair_assignment(num_groups: int) -> dict[int, int]:
+    """{apparatus pair: judges panel pair number}, using the minimum number of pairs (§2.2).
+
+    Each apparatus pair gets the lowest pair number not used by an apparatus pair
+    that is in use in the same rotation. 4 groups: 1-2-3-4; 3 groups: 1-2-3-4;
+    2 groups: 1-2-1-2; 1 group: 1-1-1-1.
+    """
+    conflicts = concurrent_pairs(num_groups)
+    assignment: dict[int, int] = {}
+    for pair in PAIR_NUMBERS:
+        taken = {number for other, number in assignment.items() if frozenset((other, pair)) in conflicts}
+        assignment[pair] = min(n for n in range(1, len(PAIR_NUMBERS) + 1) if n not in taken)
+    return assignment
+
+
+def num_panel_pairs(num_groups: int) -> int:
+    return max(default_panel_pair_assignment(num_groups).values())
+
+
+def panel_pair_covers(num_groups: int, panel_pair: int) -> list[int]:
+    """The apparatus pairs a judges panel pair covers."""
+    return [
+        pair for pair, number in default_panel_pair_assignment(num_groups).items() if number == panel_pair
+    ]
+
+
+def panel_apparatus(num_groups: int, panel_pair: int, gender: Gender, rotation: int) -> Apparatus | None:
+    """The apparatus a judges panel judges in a rotation, or None if it has nothing to judge."""
+    pair = panel_pair_route(num_groups, default_panel_pair_assignment(num_groups), panel_pair)[rotation]
+    if pair is None:
+        return None
+    pair_info = APPARATUS_PAIRS[pair]
+    return pair_info.women if gender == Gender.WOMEN else pair_info.men
+
+
+def _short_label(apparatus: Apparatus) -> str:
+    return apparatus.label.split(" (")[0]
+
+
+def panel_label(num_groups: int, panel_pair: int, gender: Gender) -> str:
+    """A readable name for a judges panel, derived from what it covers (§2.2)."""
+    gymnasts = "Turnerinnen" if gender == Gender.WOMEN else "Turner"
+    covers = panel_pair_covers(num_groups, panel_pair)
+    apparatus = [
+        APPARATUS_PAIRS[pair].women if gender == Gender.WOMEN else APPARATUS_PAIRS[pair].men
+        for pair in covers
+    ]
+    if len(covers) == len(PAIR_NUMBERS):
+        return f"Kampfgericht {gymnasts}"
+    if len(covers) == 1:
+        return f"Kampfgericht {apparatus[0].label}"
+    return f"Kampfgericht {panel_pair} {gymnasts}: " + ", ".join(_short_label(a) for a in apparatus)
+
+
 def min_panel_pairs(num_groups: int) -> int:
     """The smallest number of judges panel pairs that can cover a competition."""
     conflicts = concurrent_pairs(num_groups)
@@ -496,16 +550,24 @@ class CompetitionStatus:
 def check_ready_to_start(
     num_groups: int,
     team_groups: Mapping[Hashable, int | None],
-    assignment: Mapping[int, Hashable],
+    judges_per_panel: Mapping[str, int],
 ) -> list[str]:
-    """Problems that prevent starting the competition (§7.1). Empty if ready."""
+    """Problems that prevent starting the competition (§7.1). Empty if ready.
+
+    `judges_per_panel` maps each judges panel's label to its number of judges.
+    The judges panels themselves are created and assigned by the system (§2.2).
+    """
     check_num_groups(num_groups)
     problems: list[str] = []
     if not team_groups:
         problems.append("Es gibt noch keine Mannschaften.")
     if any(group is None or not 1 <= group <= num_groups for group in team_groups.values()):
         problems.append("Nicht alle Mannschaften sind einer Riege zugeordnet.")
-    problems.extend(validate_panel_pair_assignment(num_groups, assignment))
+    if len(judges_per_panel) != 2 * num_panel_pairs(num_groups):
+        problems.append("Die Kampfgerichte passen nicht zur Anzahl der Riegen.")
+    for label, count in judges_per_panel.items():
+        if count < 1:
+            problems.append(f"{label}: noch keine Kampfrichter/innen eingetragen.")
     return problems
 
 

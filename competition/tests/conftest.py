@@ -6,9 +6,9 @@ import datetime
 import itertools
 
 import pytest
-from django.contrib.auth import get_user_model
 
-from competition.models import Competition, Gymnast, JudgesPanel, JudgesPanelPair, PanelPairAssignment, Team
+from competition import services
+from competition.models import Competition, Gymnast, Judge, Team
 from competition.rules import Gender
 
 _counter = itertools.count(1)
@@ -28,36 +28,18 @@ def make_gymnast(team: Team, gender: Gender = Gender.WOMEN, name: str | None = N
     return Gymnast.objects.create(team=team, gender=gender, name=name or f"Person {next(_counter)}")
 
 
-def make_panel(competition: Competition, gender: Gender) -> JudgesPanel:
-    number = next(_counter)
-    user = get_user_model().objects.create_user(f"panel{number}", password="x")
-    return JudgesPanel.objects.create(competition=competition, name=f"KG {number}", gender=gender, user=user)
-
-
-def make_panel_pair(competition: Competition) -> JudgesPanelPair:
-    return JudgesPanelPair.objects.create(
-        competition=competition,
-        name=f"Paar {next(_counter)}",
-        women_panel=make_panel(competition, Gender.WOMEN),
-        men_panel=make_panel(competition, Gender.MEN),
-    )
-
-
-def assign(competition: Competition, apparatus_pair: int, panel_pair: JudgesPanelPair) -> None:
-    PanelPairAssignment.objects.create(
-        competition=competition, apparatus_pair=apparatus_pair, panel_pair=panel_pair
-    )
+def add_judges(competition: Competition) -> None:
+    """Enter one judge for every judges panel, as needed to start (§7.1)."""
+    for panel in competition.judges_panels.all():
+        Judge.objects.create(panel=panel, name=f"Kampfrichter/in {next(_counter)}")
 
 
 @pytest.fixture
 def ready_competition(db) -> Competition:
-    """2 groups, 2 teams, 2 judges panel pairs assigned as in the walkthrough (§12)."""
+    """2 groups, 2 teams, judges panels with judges, as in the walkthrough (§12)."""
     competition = make_competition(num_groups=2)
+    services.sync_judges_panels(competition)
     make_team(competition, "TV A")
     make_team(competition, "TV B")
-    first, second = make_panel_pair(competition), make_panel_pair(competition)
-    assign(competition, 1, first)
-    assign(competition, 3, first)
-    assign(competition, 2, second)
-    assign(competition, 4, second)
+    add_judges(competition)
     return competition

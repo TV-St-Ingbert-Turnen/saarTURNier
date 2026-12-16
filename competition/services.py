@@ -8,35 +8,84 @@ docs/spec.md.
 
 from __future__ import annotations
 
+import secrets
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count
 
 from competition import rules
-from competition.models import Competition, Gymnast, Routine, Team
-from competition.rules import Apparatus, CompetitionStatus, RuleViolation
+from competition.models import Competition, Gymnast, JudgesPanel, Routine, Team
+from competition.rules import Apparatus, CompetitionStatus, Gender, RuleViolation
+
+User = get_user_model()
 
 
 def setup_problems(competition: Competition) -> list[str]:
     """What still prevents starting the competition (§7.1). Empty if ready."""
     team_groups = dict(competition.teams.values_list("id", "group"))
-    return rules.check_ready_to_start(competition.num_groups, team_groups, panel_pair_assignment(competition))
+    panels = competition.judges_panels.annotate(num_judges=Count("judges"))
+    judges_per_panel = {panel.label: panel.num_judges for panel in panels}
+    return rules.check_ready_to_start(competition.num_groups, team_groups, judges_per_panel)
 
 
-def panel_pair_assignment(competition: Competition) -> dict[int, int]:
-    """{apparatus pair: judges panel pair id}."""
-    return dict(competition.panel_pair_assignments.values_list("apparatus_pair", "panel_pair_id"))
+def _username(competition: Competition, pair_number: int, gender: Gender) -> str:
+    base = f"{competition.date:%Y-%m-%d}-kg{pair_number}-{gender.value.lower()}"
+    username, suffix = base, 2
+    while User.objects.filter(username=username).exists():
+        username, suffix = f"{base}-{suffix}", suffix + 1
+    return username
 
 
-def panel_pair_routes(competition: Competition) -> dict[str, dict[int, int | None]]:
-    """For each judges panel pair, the apparatus pair it judges in each rotation (§2.2)."""
-    assignment = panel_pair_assignment(competition)
-    return {
-        pair.name: rules.panel_pair_route(competition.num_groups, assignment, pair.id)
-        for pair in competition.judges_panel_pairs.all()
+@transaction.atomic
+def sync_judges_panels(competition: Competition) -> None:
+    """Create or remove judges panels so that they match the number of groups (§2.2).
+
+    Panels that are still needed are kept, with their judges and logins. New
+    logins get no usable password until the organizer prints the logins.
+    """
+    competition = Competition.objects.select_for_update().get(pk=competition.pk)
+    if not competition.is_setup:
+        raise RuleViolation("Kampfgerichte können nur in der Vorbereitung geändert werden.")
+    wanted = {
+        (number, gender)
+        for number in range(1, rules.num_panel_pairs(competition.num_groups) + 1)
+        for gender in Gender
     }
+    existing = {(panel.pair_number, Gender(panel.gender)): panel for panel in competition.judges_panels.all()}
+    surplus = [panel.user_id for key, panel in existing.items() if key not in wanted]
+    User.objects.filter(pk__in=surplus).delete()  # deletes the panels too
+    for number, gender in sorted(wanted - existing.keys()):
+        user = User(username=_username(competition, number, gender))
+        user.set_unusable_password()
+        user.save()
+        JudgesPanel.objects.create(competition=competition, pair_number=number, gender=gender, user=user)
+
+
+def _new_password() -> str:
+    """A readable random password, e.g. "k7mq-x3fa-p9re" (no 0/o, 1/l/i)."""
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+
+
+@transaction.atomic
+def new_passwords(panels: Iterable[JudgesPanel]) -> list[tuple[JudgesPanel, str]]:
+    """Give judges panels new passwords and return them for printing (§2.2).
+
+    A password can be shown only now. Tablets logged in with an old password are logged out.
+    """
+    result = []
+    for panel in panels:
+        if panel.competition.is_archived:
+            raise RuleViolation("Archivierte Wettkämpfe können nicht geändert werden.")
+        password = _new_password()
+        panel.user.set_password(password)
+        panel.user.save(update_fields=["password"])
+        result.append((panel, password))
+    return result
 
 
 @transaction.atomic

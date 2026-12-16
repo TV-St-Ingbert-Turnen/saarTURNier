@@ -14,7 +14,7 @@ from competition.rules import (
     check_ready_to_start,
 )
 
-VALID_ASSIGNMENT_2_GROUPS = {1: "A", 3: "A", 2: "B", 4: "B"}
+JUDGES_2_GROUPS = {"KG 1 w": 1, "KG 1 m": 2, "KG 2 w": 1, "KG 2 m": 1}
 
 
 def started(num_groups: int = 2) -> CompetitionStatus:
@@ -52,10 +52,18 @@ def test_start_requires_a_ready_setup():
 
 
 def test_check_ready_to_start():
-    assert check_ready_to_start(2, {"t1": 1, "t2": 2}, VALID_ASSIGNMENT_2_GROUPS) == []
-    assert check_ready_to_start(2, {}, VALID_ASSIGNMENT_2_GROUPS)
-    assert check_ready_to_start(2, {"t1": 1, "t2": None}, VALID_ASSIGNMENT_2_GROUPS)
-    assert check_ready_to_start(2, {"t1": 1}, {1: "A", 2: "A", 3: "B", 4: "B"})
+    assert check_ready_to_start(2, {"t1": 1, "t2": 2}, JUDGES_2_GROUPS) == []
+    assert check_ready_to_start(2, {}, JUDGES_2_GROUPS)
+    assert check_ready_to_start(2, {"t1": 1, "t2": None}, JUDGES_2_GROUPS)
+
+
+def test_every_judges_panel_needs_a_judge_to_start():
+    problems = check_ready_to_start(2, {"t1": 1}, JUDGES_2_GROUPS | {"KG 2 m": 0})
+    assert problems == ["KG 2 m: noch keine Kampfrichter/innen eingetragen."]
+
+
+def test_judges_panels_must_match_the_number_of_groups():
+    assert check_ready_to_start(4, {"t1": 1}, JUDGES_2_GROUPS)
 
 
 def test_apparatus_states_follow_rotation_states():
