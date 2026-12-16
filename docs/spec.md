@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.11)
+# saarTURNier System – Specification (v1.12)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.12**
+  - The individual results offer an apparatus filter that shows a single apparatus column (§9.2).
 - **v1.11**
   - Organizers add, edit and delete routines only while the competition is running (§2.3).
   - Organizers can move a gymnast to another team as long as the gymnast has no routines, in particular during setup (§4.1).
@@ -486,6 +488,10 @@ Both views show published scores only.
 - Scores that count towards the team result (the best 2 per apparatus) are visibly marked
 - Each team shows its subtotal per apparatus pair
 - Scores are shown with two decimals
+
+**Apparatus filter**
+- The individual results offer a filter for one of the six apparatus columns; the default is all columns
+- With a filter, each team table shows only that column and only the gymnasts who have an apparatus in it
 
 **Team ranking**
 - Columns: rank, team, one subtotal per apparatus pair, and points (team total)
