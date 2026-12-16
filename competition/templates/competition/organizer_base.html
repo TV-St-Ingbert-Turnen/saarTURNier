@@ -13,7 +13,8 @@
     <strong class="brand">saarTURNier</strong>
     <nav>
       <a href="{% url 'competition:control' %}" {% if request.resolver_match.url_name == 'control' %}aria-current="page"{% endif %}>Steuerung</a>
-      <a href="{% url 'competition:scores' %}" {% if request.resolver_match.url_name == 'scores' %}aria-current="page"{% endif %}>Übungen</a>
+      <a href="{% url 'competition:ranking' %}" {% if request.resolver_match.url_name == 'ranking' %}aria-current="page"{% endif %}>Mannschaftswertung</a>
+      <a href="{% url 'competition:scores' %}" {% if request.resolver_match.url_name == 'scores' %}aria-current="page"{% endif %}>Einzelergebnisse</a>
       <a href="{% url 'admin:index' %}">Verwaltung</a>
       <form method="post" action="{% url 'admin:logout' %}" class="inline">
         {% csrf_token %}<button type="submit" class="link">Abmelden</button>

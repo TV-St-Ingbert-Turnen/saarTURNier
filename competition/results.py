@@ -22,16 +22,16 @@ COLUMN_SLUGS = [slugify(name) for name, _ in RESULT_COLUMNS]
 
 @dataclass
 class Published:
-    """A competition's published data, loaded once per request."""
+    """A competition's routines of rotations 1 .. latest_rotation, loaded once per request.
+
+    For visitors these are the published ones; organizers also see the active rotation.
+    """
 
     competition: Competition
     teams: list[Team]
     routines: list[Routine]
     rotation_of: dict  # routine pk -> rotation
-
-    @property
-    def latest_rotation(self) -> int:
-        return self.competition.status.latest_published_rotation
+    latest_rotation: int
 
     def fingerprint(self, *extra) -> str:
         """Changes whenever anything shown publicly changes; used as the ETag, so that
@@ -55,9 +55,19 @@ def fingerprint_of(parts) -> str:
 
 
 def load_published(competition: Competition) -> Published:
+    """The published routines (§9.1): those of rotations that have ended."""
+    return load_up_to(competition, competition.status.latest_published_rotation)
+
+
+def load_entered(competition: Competition) -> Published:
+    """All routines entered so far, including the active rotation (organizers only)."""
+    status = competition.status
+    return load_up_to(competition, status.active_rotation or status.latest_published_rotation)
+
+
+def load_up_to(competition: Competition, latest: int) -> Published:
     teams = list(competition.teams.order_by("name").prefetch_related("gymnasts"))
     groups = {team.pk: team.group for team in teams}
-    latest = competition.status.latest_published_rotation
     routines, rotation_of = [], {}
     if latest:
         for routine in Routine.objects.filter(gymnast__team__competition=competition).select_related("gymnast"):
@@ -65,11 +75,19 @@ def load_published(competition: Competition) -> Published:
             if rotation <= latest:
                 routines.append(routine)
                 rotation_of[routine.pk] = rotation
-    return Published(competition, teams, routines, rotation_of)
+    return Published(competition, teams, routines, rotation_of, latest)
 
 
 def _scored(routines: list[Routine]) -> list[ScoredRoutine]:
     return [ScoredRoutine(r.pk, r.gymnast.team_id, Apparatus(r.apparatus), r.total) for r in routines]
+
+
+def selected_rotation(value: str, latest: int) -> tuple[int, str]:
+    """The rotation selector (§9.2): default and maximum is the latest rotation shown.
+    Returns the rotation and the URL value ("" while following the latest one)."""
+    if value.isdigit() and 1 <= int(value) < latest:
+        return int(value), value
+    return latest, ""
 
 
 # --- Team ranking ---------------------------------------------------------------

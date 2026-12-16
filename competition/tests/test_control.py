@@ -43,7 +43,7 @@ def messages_of(response) -> list[str]:
 # --- Access ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["control", "scores"])
+@pytest.mark.parametrize("name", ["control", "ranking", "scores"])
 def test_visitors_are_sent_to_the_login(client, name):
     response = client.get(reverse(f"competition:{name}"))
     assert response.status_code == 302
@@ -323,3 +323,55 @@ def test_judges_panels_cannot_save_cells(client, running_competition):
 def test_admin_header_links_to_the_control(organizer):
     content = organizer.get(reverse("admin:index")).content.decode()
     assert reverse("competition:control") in content
+
+
+# --- Team ranking (organizers) ---------------------------------------------------
+
+
+def test_organizer_ranking_includes_the_active_rotation(organizer, running_competition):
+    tv_a = running_competition.teams.get(name="TV A")
+    tv_b = running_competition.teams.get(name="TV B")
+    _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, execution=8000)  # 11.00, rotation 1
+
+    response = organizer.get(reverse("competition:ranking"))
+    assert [(r.rank, r.team.name, r.total) for r in response.context["rows"]] == [(1, "TV A", "11.00"), (2, "TV B", "0.00")]
+    content = response.content.decode()
+    assert "noch nicht veröffentlicht" in content and "Das Publikum sieht noch keine Ergebnisse" in content
+    assert "every 2s" in content
+
+    competition = complete_all(running_competition)
+    competition = services.end_rotation(competition)
+    _routine(tv_b, Gender.MEN, Apparatus.HORIZONTAL_BAR, execution=9000)  # 12.00, rotation 2 (active)
+    response = organizer.get(reverse("competition:ranking"))
+    assert [r.team.name for r in response.context["rows"]] == ["TV B", "TV A"]
+    assert "Stand nach Durchgang 1" in response.content.decode()
+
+    # Up to rotation 1: only published scores, no notice
+    response = organizer.get(reverse("competition:ranking") + "?durchgang=1")
+    assert [r.total for r in response.context["rows"]] == ["11.00", "0.00"]
+    assert "noch nicht veröffentlicht" not in response.content.decode()
+
+
+def test_organizer_ranking_before_the_start(organizer, ready_competition):
+    content = organizer.get(reverse("competition:ranking")).content.decode()
+    assert "noch nicht begonnen" in content
+
+
+def test_organizer_pages_use_the_public_names(organizer, running_competition):
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert ">Mannschaftswertung</a>" in content and ">Einzelergebnisse</a>" in content
+    assert "Übungen" not in content
+
+
+def test_read_only_cells_label_their_scores(organizer, running_competition):
+    tv_a = running_competition.teams.get(name="TV A")
+    _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, execution=8000)
+    services.close_competition(_finish(running_competition))
+    content = organizer.get(reverse("competition:scores")).content.decode()
+    assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
+
+
+def _finish(competition):
+    for _ in range(4):
+        competition = services.end_rotation(complete_all(competition))
+    return competition

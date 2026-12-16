@@ -21,7 +21,7 @@
 {% else %}
 <td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.routine and not cell.published %} unpublished{% endif %}" id="{{ cell.id }}">
   {% if cell.routine %}
-    <span>{{ cell.values.d }}</span><span>{{ cell.values.e }}</span><span>{{ cell.values.nd }}</span>
+    <span><i>D</i> {{ cell.values.d }}</span><span><i>E</i> {{ cell.values.e }}</span><span><i>ND</i> {{ cell.values.nd }}</span>
     <strong class="total">{{ cell.total }}</strong>
   {% endif %}
   {% if cell.error %}<p class="cell-error">{{ cell.error }}</p>{% endif %}

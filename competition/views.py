@@ -17,7 +17,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from competition import rules, scoresheet, services
+from competition import results, rules, scoresheet, services
 from competition.models import Competition, Gymnast, Routine
 from competition.rules import (
     APPARATUS_PAIRS,
@@ -232,6 +232,31 @@ def close(request: HttpRequest) -> HttpResponse:
 
 
 # --- Score sheet ----------------------------------------------------------------
+
+
+@organizer_required
+def ranking(request: HttpRequest) -> HttpResponse:
+    """The team ranking like the public one (§9.2), but including the active rotation's
+    scores, which are not published yet (§2.3)."""
+    competition = _control_competition()
+    context: dict = {"competition": competition}
+    if competition is not None:
+        entered = results.load_entered(competition)
+        latest = entered.latest_rotation
+        rotation, rotation_value = results.selected_rotation(request.GET.get("durchgang", ""), latest)
+        published = competition.status.latest_published_rotation
+        context.update(
+            rows=results.ranking(entered, rotation) if latest else [],
+            latest_rotation=latest,
+            rotation=rotation,
+            rotation_value=rotation_value,
+            rotation_choices=range(1, latest),
+            includes_unpublished=rotation > published,
+            published_rotation=published,
+            archived=competition.state == CompetitionState.ARCHIVED,
+            pair_labels=[APPARATUS_PAIRS[pair].label for pair in rules.PAIR_NUMBERS],
+        )
+    return render(request, "competition/organizer_ranking.html", context)
 
 
 @organizer_required

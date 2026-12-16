@@ -34,7 +34,7 @@ copy .env.example .env          # then set DJANGO_SECRET_KEY (see the comment in
   - `models.py`: database models (competition, teams, team members, judges panels and pairs, routines)
   - `services.py`: state changes and score saving, run in a transaction
   - `admin.py`: organizer setup screens
-  - `views.py`, `urls.py`, `templates/competition/`: organizer control (`/steuerung/`) and score sheet (`/steuerung/uebungen/`)
+  - `views.py`, `urls.py`, `templates/competition/`: organizer control (`/steuerung/`), team ranking (`/steuerung/mannschaftswertung/`) and editable individual results (`/steuerung/einzelergebnisse/`)
   - `public_views.py`, `results.py`: public results (`/`, `/wettkampf/<id>/`), team ranking, individual results, progress
   - `judge_views.py`, `tablet.py`: judges panel tablet (`/kampfgericht/`) with an offline queue (`static/competition/tablet.js`)
   - `scoresheet.py`: builds the per-team score sheet (rows: team members, columns: apparatus)

@@ -42,15 +42,6 @@ def index(request: HttpRequest) -> HttpResponse:
     return redirect(f"competition:{page}", competition.pk)
 
 
-def _selected_rotation(request: HttpRequest, latest: int) -> tuple[int, str]:
-    """The rotation selector (§9.2): default and maximum is the latest published rotation.
-    Returns the rotation and the URL value ("" while following the latest one)."""
-    value = request.GET.get("durchgang", "")
-    if value.isdigit() and 1 <= int(value) < latest:
-        return int(value), value
-    return latest, ""
-
-
 def _respond(request: HttpRequest, template: str, context: dict, etag: str) -> HttpResponse:
     etag = f'"{etag}"'
     response = get_conditional_response(request, etag=etag)
@@ -62,7 +53,7 @@ def _respond(request: HttpRequest, template: str, context: dict, etag: str) -> H
 
 
 def _context(request: HttpRequest, competition: Competition, page: str, latest: int) -> dict:
-    rotation, rotation_value = _selected_rotation(request, latest)
+    rotation, rotation_value = results.selected_rotation(request.GET.get("durchgang", ""), latest)
     return {
         "competition": competition,
         "competitions": Competition.objects.order_by("-date", "-pk"),

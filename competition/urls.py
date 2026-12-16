@@ -17,8 +17,9 @@ urlpatterns = [
     path("steuerung/durchgang-beenden/", views.end_rotation, name="end_rotation"),
     path("steuerung/geraet/<str:apparatus>/oeffnen/", views.reopen_apparatus, name="reopen_apparatus"),
     path("steuerung/abschliessen/", views.close, name="close"),
-    path("steuerung/uebungen/", views.scores, name="scores"),
-    path("steuerung/uebungen/zelle/", views.save_cell, name="save_cell"),
+    path("steuerung/mannschaftswertung/", views.ranking, name="ranking"),
+    path("steuerung/einzelergebnisse/", views.scores, name="scores"),
+    path("steuerung/einzelergebnisse/zelle/", views.save_cell, name="save_cell"),
     # Judges panel tablet
     path("kampfgericht/", judge_views.tablet_page, name="tablet"),
     path("kampfgericht/anmelden/", judge_views.JudgeLoginView.as_view(), name="judge_login"),

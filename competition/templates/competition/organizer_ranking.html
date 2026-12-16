@@ -1,0 +1,47 @@
+{% extends "competition/organizer_base.html" %}
+
+{% block title %}Mannschaftswertung{% endblock %}
+
+{% block content %}
+{% if not competition %}
+  <h1>Mannschaftswertung</h1>
+  <p>Es gibt noch keinen Wettkampf.</p>
+{% else %}
+{# Refreshed every 2 seconds (§10), but not while the selector is open. #}
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s [document.activeElement.tagName !== 'SELECT']"
+     hx-select="#live" hx-swap="outerHTML">
+  <div class="title-row">
+    <h1>Mannschaftswertung <small>{{ competition }}</small></h1>
+  </div>
+  {% if not latest_rotation %}
+    <p>Der Wettkampf hat noch nicht begonnen.</p>
+  {% else %}
+    <form method="get" class="filters">
+      {% include "competition/_rotation_filter.html" %}
+      <noscript><button type="submit">Anzeigen</button></noscript>
+    </form>
+    {% if includes_unpublished %}
+      <p class="notice-line">Enthält die Wertungen aus Durchgang {{ rotation }}, der noch nicht veröffentlicht ist.
+        {% if published_rotation %}Das Publikum sieht den Stand nach Durchgang {{ published_rotation }}.{% else %}Das Publikum sieht noch keine Ergebnisse.{% endif %}</p>
+    {% endif %}
+    <div class="table-wrap">
+      <table class="ranking">
+        <thead>
+          <tr><th class="num">Platz</th><th>Mannschaft</th>{% for label in pair_labels %}<th class="num">{{ label }}</th>{% endfor %}<th class="num">Punkte</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="num">{{ row.rank }}.</td>
+              <td><a href="{% url 'competition:scores' %}#team-{{ row.team.pk }}">{{ row.team.name }}</a></td>
+              {% for total in row.pair_totals %}<td class="num">{{ total }}</td>{% endfor %}
+              <td class="num"><strong>{{ row.total }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

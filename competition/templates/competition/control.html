@@ -14,7 +14,8 @@
   </div>
   <p class="links">
     <a href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a>
-    · <a href="{% url 'competition:scores' %}">Alle Übungen</a>
+    · <a href="{% url 'competition:ranking' %}">Mannschaftswertung</a>
+    · <a href="{% url 'competition:scores' %}">Einzelergebnisse</a>
   </p>
 
   {% if competition.state == "SETUP" %}

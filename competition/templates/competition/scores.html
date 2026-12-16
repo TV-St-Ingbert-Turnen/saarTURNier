@@ -1,7 +1,7 @@
 {% extends "competition/organizer_base.html" %}
 {% load static %}
 
-{% block title %}Übungen{% endblock %}
+{% block title %}Einzelergebnisse{% endblock %}
 
 {% block scripts %}
   <script src="{% static 'competition/scores.js' %}" defer></script>
@@ -10,7 +10,7 @@
 
 {% block content %}
 <div class="title-row">
-  <h1>Übungen{% if competition %} <small>{{ competition }}</small>{% endif %}</h1>
+  <h1>Einzelergebnisse{% if competition %} <small>{{ competition }}</small>{% endif %}</h1>
 </div>
 
 <form method="get" class="filters">
