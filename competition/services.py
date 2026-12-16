@@ -65,10 +65,18 @@ def sync_judges_panels(competition: Competition) -> None:
         JudgesPanel.objects.create(competition=competition, pair_number=number, gender=gender, user=user)
 
 
+PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no 0/o, 1/l/i
+PASSWORD_LENGTH = 8
+
+
 def _new_password() -> str:
-    """A readable random password, e.g. "k7mq-x3fa-p9re" (no 0/o, 1/l/i)."""
-    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
-    return "-".join("".join(secrets.choice(alphabet) for _ in range(4)) for _ in range(3))
+    """A short random password in one piece, e.g. "k7mqx3fa".
+
+    One piece, so that a double click selects all of it; lowercase without look-alike
+    characters, so that it is easy to type on a tablet. 31^8 (about 40 bits) is plenty for a
+    login that only works during one competition.
+    """
+    return "".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(PASSWORD_LENGTH))
 
 
 @transaction.atomic

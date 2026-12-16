@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import pytest
@@ -113,7 +114,9 @@ def test_printing_credentials_asks_first_then_shows_working_passwords(organizer_
     credentials = response.context["credentials"]
     assert len(credentials) == 4
     content = response.content.decode()
+    assert "http://testserver/kampfgericht/anmelden/" in content
     for panel, password in credentials:
+        assert re.fullmatch(f"[{services.PASSWORD_ALPHABET}]{{{services.PASSWORD_LENGTH}}}", password)
         assert password in content
         assert panel.user.username in content
         panel.user.refresh_from_db()

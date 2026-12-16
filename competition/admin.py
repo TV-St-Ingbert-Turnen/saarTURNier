@@ -226,7 +226,7 @@ def credentials_response(modeladmin, request, queryset, panels, action: str, can
     response = TemplateResponse(
         request,
         "admin/competition/credentials.html",
-        {"credentials": credentials, "login_url": request.build_absolute_uri("/")},
+        {"credentials": credentials, "login_url": request.build_absolute_uri(reverse("competition:judge_login"))},
     )
     response["Cache-Control"] = "no-store"
     return response
