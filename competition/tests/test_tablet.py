@@ -195,7 +195,7 @@ def test_gymnasts_of_another_group_or_gender_are_rejected(judge, running_competi
     assert response.status_code == 422 and "turnt in diesem Durchgang nicht" in data["error"]
     man = gymnast_on_floor(running_competition, Gender.MEN)
     response, data = submit(judge, gymnast=man.pk)
-    assert response.status_code == 422 and "nur Turnerinnen" in data["error"]
+    assert response.status_code == 422 and "nur für Geschlecht „weiblich“" in data["error"]
 
 
 def test_the_fourth_routine_is_rejected(judge, running_competition):

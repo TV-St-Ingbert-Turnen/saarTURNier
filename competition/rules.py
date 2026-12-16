@@ -35,6 +35,9 @@ class Gender(StrEnum):
     MEN = "M"
 
 
+GENDER_LABELS = {Gender.WOMEN: "weiblich", Gender.MEN: "männlich"}
+
+
 class Apparatus(StrEnum):
     """The 8 gender-specific apparatus."""
 
@@ -61,10 +64,10 @@ class Apparatus(StrEnum):
 
 
 _APPARATUS_INFO: dict[Apparatus, tuple[Gender, int, str]] = {
-    Apparatus.FLOOR_WOMEN: (Gender.WOMEN, 1, "Boden (Turnerinnen)"),
-    Apparatus.FLOOR_MEN: (Gender.MEN, 1, "Boden (Turner)"),
-    Apparatus.VAULT_WOMEN: (Gender.WOMEN, 2, "Sprung (Turnerinnen)"),
-    Apparatus.VAULT_MEN: (Gender.MEN, 2, "Sprung (Turner)"),
+    Apparatus.FLOOR_WOMEN: (Gender.WOMEN, 1, "Boden (weiblich)"),
+    Apparatus.FLOOR_MEN: (Gender.MEN, 1, "Boden (männlich)"),
+    Apparatus.VAULT_WOMEN: (Gender.WOMEN, 2, "Sprung (weiblich)"),
+    Apparatus.VAULT_MEN: (Gender.MEN, 2, "Sprung (männlich)"),
     Apparatus.UNEVEN_BARS: (Gender.WOMEN, 3, "Stufenbarren"),
     Apparatus.HORIZONTAL_BAR: (Gender.MEN, 3, "Reck"),
     Apparatus.BALANCE_BEAM: (Gender.WOMEN, 4, "Schwebebalken"),
@@ -296,17 +299,17 @@ def _short_label(apparatus: Apparatus) -> str:
 
 def panel_label(num_groups: int, panel_pair: int, gender: Gender) -> str:
     """A readable name for a judges panel, derived from what it covers (§2.2)."""
-    gymnasts = "Turnerinnen" if gender == Gender.WOMEN else "Turner"
+    gymnasts = GENDER_LABELS[gender]
     covers = panel_pair_covers(num_groups, panel_pair)
     apparatus = [
         APPARATUS_PAIRS[pair].women if gender == Gender.WOMEN else APPARATUS_PAIRS[pair].men
         for pair in covers
     ]
     if len(covers) == len(PAIR_NUMBERS):
-        return f"Kampfgericht {gymnasts}"
+        return f"Kampfgericht ({gymnasts})"
     if len(covers) == 1:
         return f"Kampfgericht {apparatus[0].label}"
-    return f"Kampfgericht {panel_pair} {gymnasts}: " + ", ".join(_short_label(a) for a in apparatus)
+    return f"Kampfgericht {panel_pair} ({gymnasts}): " + ", ".join(_short_label(a) for a in apparatus)
 
 
 def min_panel_pairs(num_groups: int) -> int:
@@ -342,8 +345,7 @@ def check_routine_allowed(
     apparatus. When a routine is edited, leave that routine out of the list.
     """
     if gymnast_gender != apparatus.gender:
-        allowed = "Turnerinnen" if apparatus.gender == Gender.WOMEN else "Turner"
-        raise RuleViolation(f"An {apparatus.label} dürfen nur {allowed} starten.")
+        raise RuleViolation(f"{apparatus.label} ist nur für Geschlecht „{GENDER_LABELS[apparatus.gender]}“.")
     if gymnast in existing_gymnasts:
         raise RuleViolation(f"Diese Person hat an {apparatus.label} bereits eine Übung.")
     if len(existing_gymnasts) >= MAX_ROUTINES_PER_TEAM_APPARATUS:

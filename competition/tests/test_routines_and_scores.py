@@ -33,7 +33,7 @@ def test_second_routine_of_same_gymnast_is_blocked():
 
 
 def test_gymnast_must_match_apparatus_gender():
-    with pytest.raises(RuleViolation, match="nur Turnerinnen"):
+    with pytest.raises(RuleViolation, match="nur für Geschlecht „weiblich“"):
         check_routine_allowed(FLOOR_W, "m", Gender.MEN, [])
     check_routine_allowed(Apparatus.FLOOR_MEN, "m", Gender.MEN, [])
 

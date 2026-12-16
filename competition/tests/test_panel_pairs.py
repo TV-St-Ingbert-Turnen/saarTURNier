@@ -87,11 +87,11 @@ def test_default_assignment(num_groups, expected):
 
 
 def test_panel_labels():
-    assert panel_label(4, 1, Gender.WOMEN) == "Kampfgericht Boden (Turnerinnen)"
+    assert panel_label(4, 1, Gender.WOMEN) == "Kampfgericht Boden (weiblich)"
     assert panel_label(4, 3, Gender.MEN) == "Kampfgericht Reck"
-    assert panel_label(2, 1, Gender.MEN) == "Kampfgericht 1 Turner: Boden, Reck"
-    assert panel_label(2, 2, Gender.WOMEN) == "Kampfgericht 2 Turnerinnen: Sprung, Schwebebalken"
-    assert panel_label(1, 1, Gender.WOMEN) == "Kampfgericht Turnerinnen"
+    assert panel_label(2, 1, Gender.MEN) == "Kampfgericht 1 (männlich): Boden, Reck"
+    assert panel_label(2, 2, Gender.WOMEN) == "Kampfgericht 2 (weiblich): Sprung, Schwebebalken"
+    assert panel_label(1, 1, Gender.WOMEN) == "Kampfgericht (weiblich)"
 
 
 def test_panel_apparatus_follows_the_route():

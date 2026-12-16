@@ -24,7 +24,7 @@ from competition.rules import (
     RuleViolation,
 )
 
-GENDER_CHOICES = [(Gender.WOMEN, "weiblich"), (Gender.MEN, "männlich")]
+GENDER_CHOICES = list(rules.GENDER_LABELS.items())
 APPARATUS_CHOICES = [(apparatus.value, apparatus.label) for apparatus in Apparatus]
 STATE_CHOICES = [
     (CompetitionState.SETUP, "Vorbereitung"),

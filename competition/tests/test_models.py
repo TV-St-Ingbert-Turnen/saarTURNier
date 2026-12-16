@@ -167,7 +167,7 @@ def test_changing_the_number_of_groups_keeps_needed_panels():
 
 def test_panel_labels_and_routes_follow_the_number_of_groups(ready_competition):
     panel = ready_competition.judges_panels.get(pair_number=1, gender=Gender.MEN)
-    assert panel.label == "Kampfgericht 1 Turner: Boden, Reck"
+    assert panel.label == "Kampfgericht 1 (männlich): Boden, Reck"
     assert list(panel.route().values()) == [
         Apparatus.FLOOR_MEN, Apparatus.HORIZONTAL_BAR, Apparatus.HORIZONTAL_BAR, Apparatus.FLOOR_MEN
     ]

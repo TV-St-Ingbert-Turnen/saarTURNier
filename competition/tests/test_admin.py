@@ -59,7 +59,7 @@ def test_competition_page_shows_readiness_and_panels(organizer_client, ready_com
     )
     content = response.content.decode()
     assert "Startbereit" in content
-    assert "Kampfgericht 1 Turner: Boden, Reck" in content
+    assert "Kampfgericht 1 (männlich): Boden, Reck" in content
 
 
 def test_creating_a_competition_creates_its_judges_panels(organizer_client):

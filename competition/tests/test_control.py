@@ -108,7 +108,7 @@ def test_active_rotation_shows_apparatus_states_and_counts(organizer, running_co
     women, men = floor.apparatus
     assert women.state == "OPEN" and men.state == "COMPLETED"
     assert women.counts == [(team.name, 1)]
-    assert women.panel == "Kampfgericht 1 Turnerinnen: Boden, Stufenbarren"
+    assert women.panel == "Kampfgericht 1 (weiblich): Boden, Stufenbarren"
     content = response.content.decode()
     assert "1 von 3" in content
     assert "Wieder öffnen" in content
