@@ -40,6 +40,7 @@ copy .env.example .env          # then set DJANGO_SECRET_KEY (see the comment in
   - `scoresheet.py`: builds the per-team score sheet (rows: team members, columns: apparatus)
   - `static/competition/`: CSS, the routine form script, and htmx (`vendor/htmx.min.js`, version 2.0.11, stored in the repo instead of a Node build step)
 - `templates/`: project-wide admin template overrides
+- `deploy/check_hosting.py`: checks whether a webspace or server can run the app (Python, SQLite with WAL, filesystem, limits); needs only the standard library
 - `docs/spec.md`: binding specification
 
 ## License
