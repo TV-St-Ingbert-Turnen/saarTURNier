@@ -273,27 +273,27 @@ def ranking(request: HttpRequest) -> HttpResponse:
 @organizer_required
 def scores(request: HttpRequest) -> HttpResponse:
     """All scores of the competition, one table per team like the results (§9.2), editable
-    while the competition runs; filterable by rotation and apparatus column (§2.3)."""
+    while the competition runs; filterable by rotation and apparatus pair (§2.3)."""
     competition = _control_competition()
     rotation = request.GET.get("rotation", "")
     column = request.GET.get("column", "")
     rotation_filter = int(rotation) if rotation.isdigit() else None
-    columns = (
-        [int(column)] if column.isdigit() and int(column) < len(rules.RESULT_COLUMNS) else None
-    )
-    shown_columns = columns if columns is not None else list(range(len(rules.RESULT_COLUMNS)))
+    if column.isdigit() and int(column) in APPARATUS_PAIRS:
+        pairs = [int(column)]
+    else:
+        pairs, column = list(rules.PAIR_NUMBERS), ""
     return render(
         request,
         "competition/scores.html",
         {
             "competition": competition,
             "running": competition is not None and competition.state == CompetitionState.RUNNING,
-            "sheets": scoresheet.team_sheets(competition, rotation_filter, columns) if competition else [],
-            "column_names": [rules.RESULT_COLUMNS[c][0] for c in shown_columns],
+            "sheets": scoresheet.team_sheets(competition, rotation_filter, pairs) if competition else [],
+            "columns": len(pairs),
             "rotation": rotation,
             "column": column,
             "rotation_choices": range(1, rules.NUM_ROTATIONS + 1),
-            "column_choices": [(str(i), name) for i, (name, _) in enumerate(rules.RESULT_COLUMNS)],
+            "column_choices": [(str(pair), APPARATUS_PAIRS[pair].label) for pair in rules.PAIR_NUMBERS],
         },
     )
 

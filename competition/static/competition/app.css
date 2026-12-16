@@ -76,11 +76,11 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .unpublished-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
 .team-total { font-weight: 700; font-size: 1.1rem; }
 table.sheet th, table.sheet td { border: 1px solid var(--border); vertical-align: top; }
-table.sheet thead th { text-align: center; background: var(--idle-bg); }
+table.sheet thead th, table.sheet tr.section-head th { text-align: center; background: var(--idle-bg); }
+table.sheet tr.section-head th.name { text-align: left; }
 table.sheet th.name { text-align: left; white-space: nowrap; }
 table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-align: center; }
 .cell { position: relative; min-width: 7.5rem; padding: 0.3rem 0.4rem 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
-.cell.none { background: repeating-linear-gradient(45deg, #fafafa, #fafafa 6px, #f0f1f4 6px, #f0f1f4 12px); }
 .cell.filtered { background: #fafafa; }
 .cell.unpublished { background: var(--open-bg); }
 .cell.readonly span:not(.rotation-mark) { display: block; color: var(--muted); }
@@ -137,11 +137,10 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 /* Public views */
 .filters form { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; }
 .ranking td.num, .ranking th.num { white-space: nowrap; }
-.pair-totals { display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; }
 .cell.current { background: var(--open-bg); }
 .current-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
 .public table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
-.public table.sheet thead th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
+.public table.sheet tr.section-head th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
 .public .cell { min-width: 5.5rem; }
 .groups { padding-left: 1.2rem; }
 .cell.readonly span i { font-style: normal; font-size: 0.75rem; margin-right: 0.2rem; }

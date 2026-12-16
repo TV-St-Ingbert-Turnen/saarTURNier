@@ -4,8 +4,6 @@ import pytest
 
 from competition.rules import (
     APPARATUS_PAIRS,
-    RESULT_COLUMNS,
-    column_apparatus,
     NUM_ROTATIONS,
     Apparatus,
     Gender,
@@ -106,14 +104,14 @@ def test_new_team_goes_to_the_smallest_group():
     assert group_for_new_team({1: 1, 2: 1}, 3) == 3  # group 3 is still empty
 
 
-def test_result_columns_cover_every_apparatus_once_in_spec_order():
-    names = [name for name, _ in RESULT_COLUMNS]
-    assert names == ["Boden", "Sprung", "Barren", "Reck", "Stufenbarren", "Schwebebalken"]
-    assert sorted(a for _, group in RESULT_COLUMNS for a in group) == sorted(Apparatus)
+def test_every_pair_has_one_apparatus_per_gender():
+    assert APPARATUS_PAIRS[1].for_gender(Gender.WOMEN) == Apparatus.FLOOR_WOMEN
+    assert APPARATUS_PAIRS[1].for_gender(Gender.MEN) == Apparatus.FLOOR_MEN
+    assert APPARATUS_PAIRS[3].for_gender(Gender.WOMEN) == Apparatus.UNEVEN_BARS
+    assert APPARATUS_PAIRS[4].for_gender(Gender.MEN) == Apparatus.PARALLEL_BARS
 
 
-def test_column_apparatus_depends_on_gender():
-    assert column_apparatus(0, Gender.WOMEN) == Apparatus.FLOOR_WOMEN
-    assert column_apparatus(0, Gender.MEN) == Apparatus.FLOOR_MEN
-    assert column_apparatus(2, Gender.WOMEN) is None  # parallel bars: men only
-    assert column_apparatus(4, Gender.WOMEN) == Apparatus.UNEVEN_BARS
+def test_short_labels_drop_the_gender():
+    assert Apparatus.FLOOR_WOMEN.short_label == "Boden"
+    assert Apparatus.VAULT_MEN.short_label == "Sprung"
+    assert Apparatus.UNEVEN_BARS.short_label == "Stufenbarren"

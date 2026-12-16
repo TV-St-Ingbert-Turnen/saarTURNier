@@ -33,35 +33,31 @@
         <h3>{{ result.rank }}. {{ result.team.name }}</h3>
         <span class="team-total">{{ result.total }} Punkte</span>
       </div>
-      <p class="meta pair-totals">
-        {% for label, total in result.pair_totals %}<span>{{ label }} {{ total }}</span>{% endfor %}
-      </p>
       <div class="table-wrap">
         <table class="sheet">
-          <thead>
-            <tr><th class="name">Turner/in</th>{% for name in column_names %}<th>{{ name }}</th>{% endfor %}</tr>
-          </thead>
-          <tbody>
-            {% for row in result.rows %}
-              <tr>
-                <th class="name">{{ row.gymnast.name }}</th>
-                {% for cell in row.cells %}
-                  {% if not cell.apparatus %}
-                    <td class="cell none"></td>
-                  {% else %}
+          {% for section in result.sections %}
+            <tbody>
+              <tr class="section-head">
+                <th class="name">{{ section.label }}</th>
+                {% for apparatus in section.apparatus %}<th>{{ apparatus.short_label }}</th>{% endfor %}
+              </tr>
+              {% for row in section.rows %}
+                <tr>
+                  <th class="name">{{ row.gymnast.name }}</th>
+                  {% for cell in row.cells %}
                     <td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.current %} current{% endif %}">
                       {% if cell.routine %}
                         <span><i>D</i> {{ cell.d }}</span><span><i>E</i> {{ cell.e }}</span><span><i>ND</i> {{ cell.nd }}</span>
                         <strong class="total">{{ cell.total }}</strong>
                       {% endif %}
                     </td>
-                  {% endif %}
-                {% endfor %}
-              </tr>
-            {% empty %}
-              <tr><td colspan="{{ column_names|length|add:1 }}" class="muted">Keine Turner/innen an diesem Gerät.</td></tr>
-            {% endfor %}
-          </tbody>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          {% empty %}
+            <tbody><tr><td colspan="{{ columns|add:1 }}" class="muted">Keine Turner/innen.</td></tr></tbody>
+          {% endfor %}
           <tfoot>
             <tr><th class="name">Wertung</th>{% for total in result.column_totals %}<td><strong>{{ total }}</strong></td>{% endfor %}</tr>
           </tfoot>

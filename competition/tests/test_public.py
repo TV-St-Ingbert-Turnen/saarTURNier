@@ -96,34 +96,49 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     response = client.get(_url("public_individual", competition))
     results = response.context["teams"]
     assert [r.team.name for r in results] == ["TV A", "TV B"]  # by rank
-    floor = {row.gymnast.name: row.cells[0] for row in results[0].rows}
+    floor = {row.gymnast.name: row.cells[0] for row in results[0].sections[0].rows}
     assert {name: cell.counting for name, cell in floor.items()} == {"Anna": True, "Berta": True, "Clara": False}
     assert all(cell.current for cell in floor.values())
     assert (floor["Anna"].d, floor["Anna"].e, floor["Anna"].nd, floor["Anna"].total) == ("3.00", "8.00", "0.00", "11.00")
-    assert results[0].column_totals == ["21.00", "0.00", "0.00", "0.00", "0.00", "0.00"]
+    assert results[0].column_totals == ["21.00", "0.00", "0.00", "0.00"]
     content = response.content.decode()
     assert 'class="cell readonly counting current"' in content
     assert 'class="cell readonly current"' in content
     assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
 
 
-def test_apparatus_filter_shows_one_column_and_its_gymnasts(client, running_competition, teams):
+def test_columns_are_apparatus_pairs_with_women_first(client, running_competition, teams):
     tv_a = teams[0]
     _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, 8000, name="Anna")
     make_gymnast(tv_a, Gender.MEN, "Bernd")
     competition = _end_rotation(running_competition)
 
-    response = client.get(_url("public_individual", competition, geraet="barren"))
-    assert response.context["column_names"] == ["Barren"]
-    team = response.context["teams"][0]
-    assert [row.gymnast.name for row in team.rows] == ["Bernd"]  # women have no parallel bars
-    assert len(team.rows[0].cells) == 1
+    response = client.get(_url("public_individual", competition))
+    women, men = response.context["teams"][0].sections
+    assert (women.label, [row.gymnast.name for row in women.rows]) == ("weiblich", ["Anna"])
+    assert (men.label, [row.gymnast.name for row in men.rows]) == ("männlich", ["Bernd"])
+    assert women.apparatus == [Apparatus.FLOOR_WOMEN, Apparatus.VAULT_WOMEN, Apparatus.UNEVEN_BARS, Apparatus.BALANCE_BEAM]
+    assert men.apparatus == [Apparatus.FLOOR_MEN, Apparatus.VAULT_MEN, Apparatus.HORIZONTAL_BAR, Apparatus.PARALLEL_BARS]
+    table = response.content.decode().split('<table class="sheet">')[1]
+    assert table.index("weiblich") < table.index("Schwebebalken") < table.index("männlich") < table.index("Barren</th>")
 
-    response = client.get(_url("public_individual", competition, geraet="boden"))
-    assert [row.gymnast.name for row in response.context["teams"][0].rows] == ["Anna", "Bernd"]
+
+def test_apparatus_filter_shows_one_pair_column(client, running_competition, teams):
+    tv_a = teams[0]
+    _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, 8000, name="Anna")
+    make_gymnast(tv_a, Gender.MEN, "Bernd")
+    competition = _end_rotation(running_competition)
+
+    response = client.get(_url("public_individual", competition, geraet="schwebebalken-barren"))
+    assert response.context["columns"] == 1
+    women, men = response.context["teams"][0].sections
+    assert women.apparatus == [Apparatus.BALANCE_BEAM] and men.apparatus == [Apparatus.PARALLEL_BARS]
+    assert len(women.rows[0].cells) == 1
+    assert response.context["teams"][0].column_totals == ["0.00"]
 
     response = client.get(_url("public_individual", competition, geraet="unbekannt"))
-    assert len(response.context["column_names"]) == 6
+    assert response.context["columns"] == 4
+    assert response.context["column_value"] == ""
 
 
 def test_rotation_selector_shows_results_up_to_the_selected_rotation(client, running_competition, teams):
@@ -141,7 +156,7 @@ def test_rotation_selector_shows_results_up_to_the_selected_rotation(client, run
 
     response = client.get(_url("public_ranking", competition, durchgang=1))
     assert response.context["rows"][0].total == "11.00"
-    cells = client.get(_url("public_individual", competition, durchgang=2)).context["teams"][0].rows[0].cells
+    cells = client.get(_url("public_individual", competition, durchgang=2)).context["teams"][0].sections[0].rows[0].cells
     assert [cell.current for cell in cells[:2]] == [False, True]
 
     # Nothing beyond the latest published rotation

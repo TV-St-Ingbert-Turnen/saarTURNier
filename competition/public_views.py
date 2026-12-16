@@ -15,7 +15,7 @@ from django.utils.cache import get_conditional_response, patch_cache_control
 
 from competition import results, rules
 from competition.models import Competition
-from competition.rules import APPARATUS_PAIRS, PAIR_NUMBERS, RESULT_COLUMNS, CompetitionState, RotationState
+from competition.rules import APPARATUS_PAIRS, PAIR_NUMBERS, CompetitionState, RotationState
 from competition.views import ROTATION_STATE_LABELS
 
 # ?ansicht= values of the competition selector -> URL names
@@ -87,19 +87,16 @@ def individual(request: HttpRequest, pk: int) -> HttpResponse:
     published = results.load_published(competition)
     context = _context(request, competition, "einzel", published.latest_rotation)
     column_value = request.GET.get("geraet", "")
-    columns = (
-        [results.COLUMN_SLUGS.index(column_value)]
-        if column_value in results.COLUMN_SLUGS
-        else list(range(len(RESULT_COLUMNS)))
-    )
-    if column_value not in results.COLUMN_SLUGS:
-        column_value = ""
+    if column_value in results.PAIR_SLUGS:
+        pairs = [results.PAIR_SLUGS[column_value]]
+    else:
+        pairs, column_value = list(PAIR_NUMBERS), ""
     if published.latest_rotation:
-        context["teams"] = results.individual_results(published, context["rotation"], columns)
+        context["teams"] = results.individual_results(published, context["rotation"], pairs)
     context.update(
-        column_names=[RESULT_COLUMNS[c][0] for c in columns],
+        columns=len(pairs),
         column_value=column_value,
-        column_choices=list(zip(results.COLUMN_SLUGS, (name for name, _ in RESULT_COLUMNS))),
+        column_choices=[(slug, APPARATUS_PAIRS[pair].label) for slug, pair in results.PAIR_SLUGS.items()],
     )
     etag = published.fingerprint("einzel", context["rotation"], column_value, _competitions_key())
     return _respond(request, "competition/public_individual.html", context, etag)

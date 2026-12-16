@@ -53,25 +53,26 @@
       </div>
       <div class="table-wrap">
         <table class="sheet">
-          <thead>
-            <tr><th class="name">Turner/in</th>{% for name in column_names %}<th>{{ name }}</th>{% endfor %}</tr>
-          </thead>
-          <tbody>
-            {% for row in sheet.rows %}
-              <tr>
-                <th class="name">{{ row.gymnast.name }} <small>{{ row.gymnast.gender|lower }}</small></th>
-                {% for cell in row.cells %}{% include "competition/_score_cell.html" %}{% endfor %}
+          {% for section in sheet.sections %}
+            <tbody>
+              <tr class="section-head">
+                <th class="name">{{ section.label }}</th>
+                {% for apparatus, count in section.headers %}<th>{{ apparatus.short_label }} <small>{{ count }}</small></th>{% endfor %}
               </tr>
-            {% empty %}
-              <tr><td colspan="7" class="muted">Noch keine Turner/innen.</td></tr>
-            {% endfor %}
-          </tbody>
+              {% for row in section.rows %}
+                <tr>
+                  <th class="name">{{ row.gymnast.name }}</th>
+                  {% for cell in row.cells %}{% include "competition/_score_cell.html" %}{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          {% empty %}
+            <tbody><tr><td colspan="{{ columns|add:1 }}" class="muted">Noch keine Turner/innen.</td></tr></tbody>
+          {% endfor %}
           <tfoot>
             <tr>
               <th class="name">Wertung</th>
-              {% for summary in sheet.summaries %}
-                <td><strong>{{ summary.subtotal }}</strong><br><small>{{ summary.counts|join:" · " }}</small></td>
-              {% endfor %}
+              {% for total in sheet.pair_totals %}<td><strong>{{ total }}</strong></td>{% endfor %}
             </tr>
           </tfoot>
         </table>

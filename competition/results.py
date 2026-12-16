@@ -14,10 +14,10 @@ from django.utils.text import slugify
 
 from competition import rules
 from competition.models import Competition, Gymnast, Routine, Team
-from competition.rules import APPARATUS_PAIRS, PAIR_NUMBERS, RESULT_COLUMNS, Apparatus, Gender, ScoredRoutine
+from competition.rules import APPARATUS_PAIRS, GENDER_LABELS, GENDER_ORDER, PAIR_NUMBERS, Apparatus, ScoredRoutine
 
-# URL values of the apparatus filter, e.g. "boden", "schwebebalken".
-COLUMN_SLUGS = [slugify(name) for name, _ in RESULT_COLUMNS]
+# URL values of the apparatus filter, one per apparatus pair, e.g. "boden", "stufenbarren-reck".
+PAIR_SLUGS = {slugify(pair.label): number for number, pair in APPARATUS_PAIRS.items()}
 
 
 @dataclass
@@ -120,7 +120,7 @@ def ranking(published: Published, rotation: int) -> list[RankingRow]:
 
 @dataclass
 class ResultCell:
-    apparatus: Apparatus | None  # None: no apparatus for this gender in this column
+    apparatus: Apparatus
     routine: Routine | None = None
     counting: bool = False
     current: bool = False  # performed in the selected rotation (highlighted, §9.2)
@@ -152,18 +152,26 @@ class ResultRow:
 
 
 @dataclass
+class ResultSection:
+    """The women or the men of a team, under a header naming their apparatus of each shown pair."""
+
+    label: str  # "weiblich" / "männlich"
+    apparatus: list[Apparatus]  # per shown column
+    rows: list[ResultRow]
+
+
+@dataclass
 class TeamResult:
     rank: int
     team: Team
     total: str
-    pair_totals: list[tuple[str, str]]  # (pair label, subtotal)
-    column_totals: list[str]  # per shown column: sum of its counting routines
-    rows: list[ResultRow]
+    column_totals: list[str]  # per shown column: the apparatus pair subtotal
+    sections: list[ResultSection]
 
 
-def individual_results(published: Published, rotation: int, columns: list[int]) -> list[TeamResult]:
-    """One entry per team, ordered by rank; rows only for gymnasts with an apparatus in the
-    shown columns (all of them unless the apparatus filter is used)."""
+def individual_results(published: Published, rotation: int, pairs: list[int]) -> list[TeamResult]:
+    """One entry per team, ordered by rank. Each column is an apparatus pair (all of them unless
+    the apparatus filter is used); the women's section comes first, then the men's."""
     routines = published.up_to(rotation)
     scored = _scored(routines)
     counting = rules.counting_routines(scored)
@@ -173,38 +181,32 @@ def individual_results(published: Published, rotation: int, columns: list[int]) 
     results = []
     for standing in rules.standings(list(teams), scored):
         team = teams[standing.team]
-        rows = []
-        for gymnast in sorted(team.gymnasts.all(), key=lambda g: (g.gender != Gender.WOMEN, g.name)):
-            cells = []
-            for column in columns:
-                apparatus = rules.column_apparatus(column, Gender(gymnast.gender))
-                routine = by_cell.get((gymnast.pk, apparatus.value)) if apparatus else None
-                cells.append(
-                    ResultCell(
-                        apparatus=apparatus,
-                        routine=routine,
-                        counting=routine is not None and routine.pk in counting,
-                        current=routine is not None and published.rotation_of[routine.pk] == rotation,
+        sections = []
+        for gender in GENDER_ORDER:
+            apparatus = [APPARATUS_PAIRS[pair].for_gender(gender) for pair in pairs]
+            rows = []
+            for gymnast in sorted((g for g in team.gymnasts.all() if g.gender == gender), key=lambda g: g.name):
+                cells = []
+                for item in apparatus:
+                    routine = by_cell.get((gymnast.pk, item.value))
+                    cells.append(
+                        ResultCell(
+                            apparatus=item,
+                            routine=routine,
+                            counting=routine is not None and routine.pk in counting,
+                            current=routine is not None and published.rotation_of[routine.pk] == rotation,
+                        )
                     )
-                )
-            if any(cell.apparatus for cell in cells):
                 rows.append(ResultRow(gymnast, cells))
-
-        team_routines = [r for r in routines if r.gymnast.team_id == team.pk and r.pk in counting]
-        column_totals = [
-            rules.format_score(sum(r.total for r in team_routines if Apparatus(r.apparatus) in RESULT_COLUMNS[c][1]))
-            for c in columns
-        ]
+            if rows:
+                sections.append(ResultSection(GENDER_LABELS[gender], apparatus, rows))
         results.append(
             TeamResult(
                 rank=standing.rank,
                 team=team,
                 total=rules.format_score(standing.total),
-                pair_totals=[
-                    (APPARATUS_PAIRS[pair].label, rules.format_score(standing.pair_totals[pair])) for pair in PAIR_NUMBERS
-                ],
-                column_totals=column_totals,
-                rows=rows,
+                column_totals=[rules.format_score(standing.pair_totals[pair]) for pair in pairs],
+                sections=sections,
             )
         )
     return results

@@ -36,6 +36,8 @@ class Gender(StrEnum):
 
 
 GENDER_LABELS = {Gender.WOMEN: "weiblich", Gender.MEN: "männlich"}
+# Order of the women's and men's sections in the individual results (§9.2).
+GENDER_ORDER: tuple[Gender, ...] = (Gender.WOMEN, Gender.MEN)
 
 
 class Apparatus(StrEnum):
@@ -62,6 +64,11 @@ class Apparatus(StrEnum):
     def label(self) -> str:
         return _APPARATUS_INFO[self][2]
 
+    @property
+    def short_label(self) -> str:
+        """The label without the gender, e.g. "Boden", for tables already split by gender."""
+        return self.label.split(" (")[0]
+
 
 _APPARATUS_INFO: dict[Apparatus, tuple[Gender, int, str]] = {
     Apparatus.FLOOR_WOMEN: (Gender.WOMEN, 1, "Boden (weiblich)"),
@@ -86,6 +93,9 @@ class ApparatusPair:
     def apparatus(self) -> tuple[Apparatus, Apparatus]:
         return (self.women, self.men)
 
+    def for_gender(self, gender: Gender) -> Apparatus:
+        return self.women if gender == Gender.WOMEN else self.men
+
 
 APPARATUS_PAIRS: dict[int, ApparatusPair] = {
     1: ApparatusPair(1, "Boden", Apparatus.FLOOR_WOMEN, Apparatus.FLOOR_MEN),
@@ -93,26 +103,6 @@ APPARATUS_PAIRS: dict[int, ApparatusPair] = {
     3: ApparatusPair(3, "Stufenbarren / Reck", Apparatus.UNEVEN_BARS, Apparatus.HORIZONTAL_BAR),
     4: ApparatusPair(4, "Schwebebalken / Barren", Apparatus.BALANCE_BEAM, Apparatus.PARALLEL_BARS),
 }
-
-# Columns of the individual results (§9.2): Floor and Vault are shared by women and men,
-# each cell belongs to the gymnast's own apparatus.
-RESULT_COLUMNS: tuple[tuple[str, tuple[Apparatus, ...]], ...] = (
-    ("Boden", (Apparatus.FLOOR_WOMEN, Apparatus.FLOOR_MEN)),
-    ("Sprung", (Apparatus.VAULT_WOMEN, Apparatus.VAULT_MEN)),
-    ("Barren", (Apparatus.PARALLEL_BARS,)),
-    ("Reck", (Apparatus.HORIZONTAL_BAR,)),
-    ("Stufenbarren", (Apparatus.UNEVEN_BARS,)),
-    ("Schwebebalken", (Apparatus.BALANCE_BEAM,)),
-)
-
-
-def column_apparatus(column: int, gender: Gender) -> Apparatus | None:
-    """The apparatus of a result column for a gymnast of this gender, or None (empty cell)."""
-    for apparatus in RESULT_COLUMNS[column][1]:
-        if apparatus.gender == gender:
-            return apparatus
-    return None
-
 
 PAIR_NUMBERS: tuple[int, ...] = tuple(APPARATUS_PAIRS)
 NUM_ROTATIONS = 4

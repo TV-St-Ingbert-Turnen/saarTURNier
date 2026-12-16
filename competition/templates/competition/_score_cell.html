@@ -1,7 +1,5 @@
 {# One cell of the score sheet: a gymnast's routine on one apparatus (see scoresheet.Cell). #}
-{% if not cell.apparatus %}
-<td class="cell none" id="{{ cell.id }}"></td>
-{% elif not cell.visible %}
+{% if not cell.visible %}
 <td class="cell filtered" id="{{ cell.id }}">{% if cell.routine %}<span class="muted">{{ cell.total }}</span>{% endif %}</td>
 {% elif cell.editable %}
 <td class="cell{% if cell.counting %} counting{% endif %}{% if cell.routine and not cell.published %} unpublished{% endif %}{% if cell.error %} dirty has-error{% endif %}"

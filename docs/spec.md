@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.15)
+# saarTURNier System – Specification (v1.16)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.16**
+  - The individual results have one column per apparatus pair instead of six apparatus columns. Each team table lists the women first, under a header naming the women's apparatus, then the men under the men's apparatus; the footer shows the apparatus pair subtotals. The apparatus filter selects one apparatus pair (§9.2).
 - **v1.15**
   - Organizers can mark an apparatus as completed in place of its judges panel, for example when the panel forgot to (§2.3, §6.1).
 - **v1.14**
@@ -487,15 +489,16 @@ Both views show published scores only.
 - One section per team, headed by the team name, with one table per team
 - Teams are ordered by their rank in the team ranking
 - One row per gymnast
-- Six apparatus columns, in this order: Floor, Vault, Parallel Bars, Horizontal Bar, Uneven Bars, Balance Beam. Floor and Vault are each one column shared by women and men, which keeps the table compact; the cell belongs to the gymnast's own apparatus.
+- One column per apparatus pair, in the fixed pair order (§3.1)
+- The women come first, under a header row naming the women's apparatus of each pair; then a header row naming the men's apparatus, followed by the men. A team without women or without men has only the other section. Every cell belongs to the gymnast's own apparatus of that pair.
 - Each cell shows **D, E, neutral deductions and Total**; an empty cell means the gymnast did not perform on that apparatus
 - Scores that count towards the team result (the best 2 per apparatus) are visibly marked
-- Each team shows its subtotal per apparatus pair
+- Each team shows its subtotal per apparatus pair, below the column of that pair
 - Scores are shown with two decimals
 
 **Apparatus filter**
-- The individual results offer a filter for one of the six apparatus columns; the default is all columns
-- With a filter, each team table shows only that column and only the gymnasts who have an apparatus in it
+- The individual results offer a filter for one apparatus pair; the default is all pairs
+- With a filter, each team table shows only that pair's column, with both the women's and the men's section
 
 **Team ranking**
 - Columns: rank, team, one subtotal per apparatus pair, and points (team total)
