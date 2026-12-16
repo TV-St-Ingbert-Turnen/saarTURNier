@@ -105,20 +105,82 @@ def _changelist_url(model, competition: Competition) -> str:
 # --- Competition --------------------------------------------------------------
 
 
+class TeamInlineForm(forms.ModelForm):
+    def clean(self):
+        cleaned_data = super().clean()
+        group = cleaned_data.get("group")
+        # The competition as edited on the same page, not as stored.
+        competition = cleaned_data.get("competition") or self.instance.competition
+        if group is not None and group > competition.num_groups:
+            # The number of groups is being lowered: the team is redistributed (see save_related).
+            cleaned_data["group"] = None
+        return cleaned_data
+
+
 class TeamInline(admin.TabularInline):
     model = Team
-    fields = ["name", "group"]
+    form = TeamInlineForm
+    fields = ["name", "group", "num_gymnasts"]
+    readonly_fields = ["num_gymnasts"]
     extra = 0
-    show_change_link = True
+    show_change_link = True  # the team page holds its team members, editable while running (§4.1)
+
+    @admin.display(description="Turner/innen")
+    def num_gymnasts(self, obj):
+        return obj.gymnasts.count() if obj.pk else ""
+
+    def get_readonly_fields(self, request, obj=None):
+        if not _in_setup(obj):
+            return ["name", "group", "num_gymnasts"]
+        return super().get_readonly_fields(request, obj)
 
     def has_add_permission(self, request, obj=None):
         return _in_setup(obj) and super().has_add_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
-        return _in_setup(obj) and super().has_change_permission(request, obj)
+        return _editable(obj) and super().has_change_permission(request, obj)
 
     def has_delete_permission(self, request, obj=None):
         return _in_setup(obj) and super().has_delete_permission(request, obj)
+
+
+class JudgesPanelInline(admin.TabularInline):
+    """The competition's judges panels, created by the system (§2.2); "Ändern" opens a panel
+    to enter its judges."""
+
+    model = JudgesPanel
+    verbose_name_plural = "Kampfgerichte"
+    fields = ["label", "judge_names", "login", "route"]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+    show_change_link = True
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("competition", "user").prefetch_related("judges")
+
+    @admin.display(description="Kampfgericht")
+    def label(self, obj):
+        return obj.label
+
+    @admin.display(description="Kampfrichter/innen")
+    def judge_names(self, obj):
+        names = ", ".join(judge.name for judge in obj.judges.all())
+        return names or format_html('<span class="errornote" style="padding:2px 6px">{}</span>', "noch keine")
+
+    @admin.display(description="Benutzername")
+    def login(self, obj):
+        return obj.user.username
+
+    @admin.display(description="Weg (Durchgang 1–4)")
+    def route(self, obj):
+        return ", ".join(a.label if a else "frei" for a in obj.route().values())
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return _editable(obj) and super().has_change_permission(request, obj)
 
 
 def credentials_response(modeladmin, request, queryset, panels, action: str):
@@ -154,8 +216,8 @@ def credentials_response(modeladmin, request, queryset, panels, action: str):
 class CompetitionAdmin(admin.ModelAdmin):
     list_display = ["name", "date", "num_groups", "state"]
     list_filter = ["state"]
-    readonly_fields = ["state", "progress", "readiness", "routes"]
-    inlines = [TeamInline]
+    readonly_fields = ["state", "progress", "readiness"]
+    inlines = [TeamInline, JudgesPanelInline]
     actions = ["distribute_teams", "print_credentials"]
 
     def get_fieldsets(self, request, obj=None):
@@ -165,7 +227,14 @@ class CompetitionAdmin(admin.ModelAdmin):
         return [
             (None, {"fields": main}),
             ("Stand", {"fields": ["state", "progress", "readiness"]}),
-            ("Kampfgerichte", {"fields": ["routes"]}),
+        ]
+
+    def get_inline_instances(self, request, obj=None):
+        # Judges panels appear once the system has created them with the competition.
+        return [
+            inline
+            for inline in super().get_inline_instances(request, obj)
+            if obj is not None or not isinstance(inline, JudgesPanelInline)
         ]
 
     def get_readonly_fields(self, request, obj=None):
@@ -197,13 +266,15 @@ class CompetitionAdmin(admin.ModelAdmin):
             links.append((f"Übungen ({routines})", _changelist_url(Routine, competition)))
         return links
 
-    def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
+    def save_related(self, request, form, formsets, change):
+        # After the team rows are saved, so that they cannot overwrite the new distribution.
+        super().save_related(request, form, formsets, change)
+        competition = form.instance
         if not change:
-            services.sync_judges_panels(obj)
+            services.sync_judges_panels(competition)
         elif "num_groups" in form.changed_data:
-            services.distribute_teams(obj)
-            services.sync_judges_panels(obj)
+            services.distribute_teams(competition)
+            services.sync_judges_panels(competition)
             self.message_user(
                 request, "Mannschaften und Kampfgerichte wurden an die neue Anzahl der Riegen angepasst."
             )
@@ -225,26 +296,6 @@ class CompetitionAdmin(admin.ModelAdmin):
         if not problems:
             return "Ja"
         return format_html("<ul>{}</ul>", format_html_join("", "<li>{}</li>", ((p,) for p in problems)))
-
-    @admin.display(description="Kampfgerichte und ihre Wege")
-    def routes(self, obj):
-        panels = obj.judges_panels.prefetch_related("judges")
-        if not panels:
-            return "Noch keine Kampfgerichte."
-        rows = (
-            (
-                panel.label,
-                ", ".join(judge.name for judge in panel.judges.all()) or "noch keine Kampfrichter/innen",
-                ", ".join(
-                    f"D{rotation}: {apparatus.label if apparatus else 'frei'}"
-                    for rotation, apparatus in panel.route().items()
-                ),
-            )
-            for panel in panels
-        )
-        return format_html(
-            "<ul>{}</ul>", format_html_join("", "<li><strong>{}</strong> ({})<br>{}</li>", rows)
-        )
 
     @admin.action(description="Mannschaften automatisch auf Riegen verteilen")
     def distribute_teams(self, request, queryset):

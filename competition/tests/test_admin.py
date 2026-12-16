@@ -22,6 +22,23 @@ def organizer_client(client):
     return client
 
 
+def form_data(client, url: str) -> dict:
+    """The POST data of an admin change form as rendered, including all inlines."""
+    response = client.get(url)
+    forms = [response.context["adminform"].form]
+    data = {}
+    for inline in response.context["inline_admin_formsets"]:
+        management = inline.formset.management_form
+        data.update({management.add_prefix(name): management[name].value() for name in management.fields})
+        forms.extend(inline.formset.forms)
+    for form in forms:
+        for name in form.fields:
+            value = form[name].value()
+            if value not in (None, False):
+                data[form.add_prefix(name)] = value
+    return data
+
+
 @pytest.mark.parametrize("model", ["competition", "team", "judgespanel", "routine"])
 def test_admin_list_pages_load(organizer_client, ready_competition, model):
     assert organizer_client.get(reverse(f"admin:competition_{model}_changelist")).status_code == 200
@@ -42,23 +59,19 @@ def test_competition_page_shows_readiness_and_panels(organizer_client, ready_com
 
 
 def test_creating_a_competition_creates_its_judges_panels(organizer_client):
-    response = organizer_client.post(
-        reverse("admin:competition_competition_add"),
-        {"name": "saarTURNier", "date": "2027-03-14", "num_groups": 4,
-         "teams-TOTAL_FORMS": 0, "teams-INITIAL_FORMS": 0},
-    )
+    url = reverse("admin:competition_competition_add")
+    data = form_data(organizer_client, url) | {"name": "saarTURNier", "date": "2027-03-14", "num_groups": 4}
+    response = organizer_client.post(url, data)
     assert response.status_code == 302, response.content.decode()
     assert JudgesPanel.objects.count() == 8
 
 
 def test_changing_the_number_of_groups_adjusts_the_panels(organizer_client, ready_competition):
-    response = organizer_client.post(
-        reverse("admin:competition_competition_change", args=[ready_competition.pk]),
-        {"name": ready_competition.name, "date": ready_competition.date.isoformat(), "num_groups": 1,
-         "teams-TOTAL_FORMS": 0, "teams-INITIAL_FORMS": 0},
-    )
+    url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    response = organizer_client.post(url, form_data(organizer_client, url) | {"num_groups": 1})
     assert response.status_code == 302, response.content.decode()
     assert JudgesPanel.objects.count() == 2
+    assert set(ready_competition.teams.values_list("group", flat=True)) == {1}
 
 
 def test_organizers_cannot_add_or_delete_judges_panels(organizer_client, ready_competition):
@@ -160,3 +173,34 @@ def test_lists_are_filtered_by_competition(organizer_client, ready_competition):
 
     panels = organizer_client.get(reverse("admin:competition_judgespanel_changelist")).context["cl"].queryset
     assert {panel.competition_id for panel in panels} == {current.pk}
+
+
+def test_competition_page_lists_panels_with_change_links(organizer_client, ready_competition):
+    url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    content = organizer_client.get(url).content.decode()
+    for panel in ready_competition.judges_panels.all():
+        assert reverse("admin:competition_judgespanel_change", args=[panel.pk]) in content
+        assert panel.label in content
+    for team in ready_competition.teams.all():
+        assert reverse("admin:competition_team_change", args=[team.pk]) in content
+
+
+def test_team_links_stay_editable_while_running(organizer_client, ready_competition):
+    """Team members can be changed while running (§4.1), so the team link says "Ändern"."""
+    services.start_competition(ready_competition)
+    url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    response = organizer_client.get(url)
+    teams = next(i for i in response.context["inline_admin_formsets"] if i.formset.model is Team)
+    assert teams.has_change_permission
+    assert not teams.has_add_permission
+    # Saving the running competition's page keeps teams unchanged.
+    assert organizer_client.post(url, form_data(organizer_client, url)).status_code == 302
+
+
+def test_number_of_groups_reads_as_german(organizer_client, ready_competition):
+    content = organizer_client.get(reverse("admin:competition_competition_changelist")).content.decode()
+    assert "2 Riegen" in content
+    url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    content = organizer_client.get(url).content.decode()
+    assert ">1 Riege<" in content
+    assert ">Riege 2<" in content  # a team's own group

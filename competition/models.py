@@ -32,6 +32,10 @@ STATE_CHOICES = [
     (CompetitionState.ARCHIVED, "Archiviert"),
 ]
 GROUP_CHOICES = [(group, f"Riege {group}") for group in range(rules.MIN_GROUPS, rules.MAX_GROUPS + 1)]
+NUM_GROUPS_CHOICES = [
+    (count, f"{count} Riege" if count == 1 else f"{count} Riegen")
+    for count in range(rules.MIN_GROUPS, rules.MAX_GROUPS + 1)
+]
 
 
 class CompetitionQuerySet(models.QuerySet):
@@ -48,7 +52,7 @@ class Competition(models.Model):
 
     name = models.CharField("Name", max_length=200)
     date = models.DateField("Datum")
-    num_groups = models.PositiveSmallIntegerField("Anzahl Riegen", choices=GROUP_CHOICES, default=4)
+    num_groups = models.PositiveSmallIntegerField("Anzahl Riegen", choices=NUM_GROUPS_CHOICES, default=4)
 
     # The stored part of the state; everything else is derived (rules.CompetitionStatus).
     state = models.CharField(
