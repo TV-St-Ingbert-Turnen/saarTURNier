@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.10)
+# saarTURNier System – Specification (v1.11)
 
 ## Purpose
 
@@ -10,6 +10,9 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.11**
+  - Organizers add, edit and delete routines only while the competition is running (§2.3).
+  - Organizers can move a gymnast to another team as long as the gymnast has no routines, in particular during setup (§4.1).
 - **v1.10**
   - Judges panels, judges panel pairs and their logins are created and assigned automatically, always with the minimum number of judges panel pairs (§2.2, §2.3, §7.1).
   - Organizers enter the names of the judges of each panel, at least one per panel (§2.2, §7.1).
@@ -136,7 +139,7 @@ This leads to the assignment rules:
 - Each organizer has a **personal account** (own login and password); organizers can manage the organizer accounts
 - May:
   - start the competition (§7.1)
-  - add, edit and delete routines **at any time**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply
+  - add, edit and delete routines **at any time while the competition is RUNNING**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply. During setup there are no routines, and archived competitions are read-only
   - reopen an **apparatus** within an ACTIVE rotation (§6.2)
   - end rotations explicitly; this publishes the rotation's results and starts the next rotation (§7.6)
   - close the competition (§7.1)
@@ -199,6 +202,7 @@ The 8 apparatus form **4 apparatus pairs**, in this fixed order:
 - Each team has a list of **team members** (gymnasts). A gymnast has a name, a gender and belongs to exactly one team.
 - Team members are registered **before the competition** by organizers, by hand or by CSV import (§2.3; the format will be specified later).
 - Organizers may change team members during the competition (§2.3). A gymnast who has routines can be renamed but not deleted.
+- Organizers can move a gymnast to another team of the same competition, for example during setup. Once a gymnast has routines, the gymnast's team and gender can no longer be changed.
 
 ### 4.2 Participation Rules
 
