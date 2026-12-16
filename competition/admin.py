@@ -12,6 +12,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib import admin, messages
 from django.template.response import TemplateResponse
+from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
 from competition import rules, services
@@ -36,12 +37,69 @@ def _in_setup(competition: Competition | None) -> bool:
 
 
 class CurrentCompetitionMixin:
-    """Offer only the competition that is not archived when creating objects."""
+    """Offer only the competition that is not archived when creating objects, preselected."""
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "competition":
             kwargs["queryset"] = Competition.objects.not_archived()
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        current = Competition.objects.current()
+        if current is not None:
+            initial.setdefault("competition", current.pk)
+        return initial
+
+
+class CompetitionFilter(admin.SimpleListFilter):
+    """Filter lists by competition. Always shown; without a choice, the current competition."""
+
+    title = "Wettkampf"
+    parameter_name = "competition"
+    field_path = "competition"  # set per list, see competition_filter()
+    ALL = "all"
+
+    def lookups(self, request, model_admin):
+        return [(str(competition.pk), str(competition)) for competition in Competition.objects.all()]
+
+    def has_output(self):
+        return True
+
+    def value(self):
+        value = super().value()
+        if value is None:
+            current = Competition.objects.current()
+            return str(current.pk) if current else self.ALL
+        return value
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if value == self.ALL or not value.isdigit():
+            return queryset
+        return queryset.filter(**{self.field_path: value})
+
+    def choices(self, changelist):
+        yield {
+            "selected": self.value() == self.ALL,
+            "query_string": changelist.get_query_string({self.parameter_name: self.ALL}),
+            "display": "Alle",
+        }
+        for lookup, title in self.lookup_choices:
+            yield {
+                "selected": self.value() == lookup,
+                "query_string": changelist.get_query_string({self.parameter_name: lookup}),
+                "display": title,
+            }
+
+
+def competition_filter(field_path: str) -> type[CompetitionFilter]:
+    return type("CompetitionFilter", (CompetitionFilter,), {"field_path": field_path})
+
+
+def _changelist_url(model, competition: Competition) -> str:
+    url = reverse(f"admin:competition_{model._meta.model_name}_changelist")
+    return f"{url}?{CompetitionFilter.parameter_name}={competition.pk}"
 
 
 # --- Competition --------------------------------------------------------------
@@ -121,6 +179,23 @@ class CompetitionAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return _in_setup(obj) and super().has_delete_permission(request, obj)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        competition = self.get_object(request, object_id)
+        if competition is not None:
+            extra_context = {**(extra_context or {}), "competition_links": self._links(competition)}
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def _links(self, competition: Competition) -> list[tuple[str, str]]:
+        """Shortcuts to this competition's teams, judges panels and, once started, routines."""
+        links = [
+            (f"Mannschaften ({competition.teams.count()})", _changelist_url(Team, competition)),
+            (f"Kampfgerichte ({competition.judges_panels.count()})", _changelist_url(JudgesPanel, competition)),
+        ]
+        if not competition.is_setup:
+            routines = Routine.objects.filter(gymnast__team__competition=competition).count()
+            links.append((f"Übungen ({routines})", _changelist_url(Routine, competition)))
+        return links
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
@@ -208,7 +283,7 @@ class GymnastInline(admin.TabularInline):
 @admin.register(Team)
 class TeamAdmin(CurrentCompetitionMixin, admin.ModelAdmin):
     list_display = ["name", "group", "competition"]
-    list_filter = ["competition", "group"]
+    list_filter = [competition_filter("competition"), "group"]
     search_fields = ["name"]
     inlines = [GymnastInline]
 
@@ -253,7 +328,7 @@ class JudgesPanelAdmin(admin.ModelAdmin):
     """The system creates and deletes judges panels (§2.2); organizers enter the judges."""
 
     list_display = ["label", "competition", "judge_names", "login"]
-    list_filter = ["competition", "gender"]
+    list_filter = [competition_filter("competition"), "gender"]
     list_select_related = ["competition", "user"]
     fields = ["competition", "label", "login", "route"]
     readonly_fields = fields
@@ -342,7 +417,7 @@ class RoutineAdmin(admin.ModelAdmin):
 
     form = RoutineForm
     list_display = ["gymnast", "team", "apparatus", "rotation", "d", "e", "nd", "total_display"]
-    list_filter = ["gymnast__team__competition", "apparatus", "gymnast__team"]
+    list_filter = [competition_filter("gymnast__team__competition"), "apparatus", "gymnast__team"]
     search_fields = ["gymnast__name", "gymnast__team__name"]
     list_select_related = ["gymnast__team"]
 

@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from competition import services
-from competition.models import JudgesPanel, Routine
+from competition.models import JudgesPanel, Routine, Team
 from competition.tests.conftest import make_competition, make_gymnast
 
 pytestmark = pytest.mark.django_db
@@ -113,3 +113,50 @@ def test_routine_scores_are_entered_as_points(organizer_client, ready_competitio
     assert response.status_code == 302, response.content.decode()
     routine = Routine.objects.get()
     assert (routine.difficulty, routine.execution, routine.neutral, routine.total) == (3400, 8250, 100, 11550)
+
+
+# --- Navigation: the competition is the central entity ---------------------------
+
+
+def test_competition_comes_first_and_is_highlighted(organizer_client, ready_competition):
+    response = organizer_client.get(reverse("admin:index"))
+    apps = response.context["app_list"]
+    assert apps[0]["app_label"] == "competition"
+    assert [m["object_name"] for m in apps[0]["models"]] == ["Competition", "Team", "JudgesPanel", "Routine"]
+    assert ".model-competition th a" in response.content.decode()
+
+
+def test_competition_page_links_to_its_teams_panels_and_routines(organizer_client, ready_competition):
+    url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    content = organizer_client.get(url).content.decode()
+    assert f"/admin/competition/team/?competition={ready_competition.pk}" in content
+    assert "Mannschaften (2)" in content
+    assert "Kampfgerichte (4)" in content
+    assert "Übungen (" not in content  # only once the competition has started
+
+    services.start_competition(ready_competition)
+    content = organizer_client.get(url).content.decode()
+    assert f"/admin/competition/routine/?competition={ready_competition.pk}" in content
+    assert "Übungen (0)" in content
+
+
+def test_lists_are_filtered_by_competition(organizer_client, ready_competition):
+    url = reverse("admin:competition_team_changelist")
+    # The filter is shown even with a single competition.
+    assert "Alle" in organizer_client.get(url).content.decode()
+
+    ready_competition.state = "ARCHIVED"
+    ready_competition.save()
+    current = make_competition(date=ready_competition.date.replace(year=2028))
+    services.sync_judges_panels(current)
+    Team.objects.create(competition=current, name="TV Neu")
+
+    def names(query=""):
+        return sorted(t.name for t in organizer_client.get(url + query).context["cl"].queryset)
+
+    assert names() == ["TV Neu"]  # default: the current competition
+    assert names(f"?competition={ready_competition.pk}") == ["TV A", "TV B"]
+    assert names("?competition=all") == ["TV A", "TV B", "TV Neu"]
+
+    panels = organizer_client.get(reverse("admin:competition_judgespanel_changelist")).context["cl"].queryset
+    assert {panel.competition_id for panel in panels} == {current.pk}

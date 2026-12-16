@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* The competition is the central entity: highlight it on the start page and in the side navigation. */
+  .app-competition .model-competition th,
+  .app-competition .model-competition td {
+    background: var(--selected-bg);
+    border-left: 4px solid var(--primary);
+  }
+  .app-competition .model-competition td { border-left: none; }
+  .app-competition .model-competition th a {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+</style>
+{% endblock %}

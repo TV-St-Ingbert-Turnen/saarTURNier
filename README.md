@@ -27,13 +27,14 @@ copy .env.example .env          # then set DJANGO_SECRET_KEY (see the comment in
 
 ## Project layout
 
-- `config/`: Django project settings and URLs
+- `config/`: Django project settings, URLs and the admin site (`admin_site.py`: the competition comes first)
 - `accounts/`: user model for organizers and judges panels
 - `competition/`: the competition domain
   - `rules.py`: the competition rules as plain Python (schedule, assignments, limits, states, aggregation), with no database access
   - `models.py`: database models (competition, teams, team members, judges panels and pairs, routines)
   - `services.py`: state changes and score saving, run in a transaction
   - `admin.py`: organizer setup screens
+- `templates/`: project-wide admin template overrides
 - `docs/spec.md`: binding specification
 
 ## License

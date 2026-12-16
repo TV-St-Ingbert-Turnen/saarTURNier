@@ -1,0 +1,30 @@
+"""The admin site for organizers: the competition comes first (§2.3)."""
+
+from django.contrib import admin
+from django.contrib.admin.apps import AdminConfig
+
+# Models of the competition app in display order; the competition is the central entity.
+COMPETITION_MODEL_ORDER = ["Competition", "Team", "JudgesPanel", "Routine"]
+
+
+class SaarTurnierAdminSite(admin.AdminSite):
+    site_header = "saarTURNier"
+    site_title = "saarTURNier"
+    index_title = "Verwaltung"
+
+    def get_app_list(self, request, app_label=None):
+        app_list = super().get_app_list(request, app_label)
+        app_list.sort(key=lambda app: app["app_label"] != "competition")
+        for app in app_list:
+            if app["app_label"] == "competition":
+                app["models"].sort(key=_model_position)
+        return app_list
+
+
+def _model_position(model: dict) -> int:
+    name = model["object_name"]
+    return COMPETITION_MODEL_ORDER.index(name) if name in COMPETITION_MODEL_ORDER else len(COMPETITION_MODEL_ORDER)
+
+
+class SaarTurnierAdminConfig(AdminConfig):
+    default_site = "config.admin_site.SaarTurnierAdminSite"

@@ -2,4 +2,5 @@ from django.apps import AppConfig
 
 
 class CompetitionConfig(AppConfig):
-    name = 'competition'
+    name = "competition"
+    verbose_name = "Wettkampf"
