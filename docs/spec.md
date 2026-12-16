@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.12)
+# saarTURNier System – Specification (v1.13)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.13**
+  - Organizers see the team ranking including the scores of the active rotation, which are not published yet (§2.3).
 - **v1.12**
   - The individual results offer an apparatus filter that shows a single apparatus column (§9.2).
 - **v1.11**
@@ -161,6 +163,7 @@ This leads to the assignment rules:
 #### During the Competition
 - Change team members while the competition is running (for example add a late substitute or fix a name). Only organizers can do this. A gymnast who has routines can be renamed but not deleted.
 - See an overview of all scores, filterable by rotation and apparatus; organizers add, edit and delete routines there
+- See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
 
 #### Results Export
 - Export results as CSV
