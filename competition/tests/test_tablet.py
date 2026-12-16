@@ -1,0 +1,265 @@
+"""Judges panel tablet: login, what the panel sees, and what it may do (spec §2.2, §6, §10)."""
+
+from __future__ import annotations
+
+import json
+import uuid
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+from competition import services
+from competition.models import Competition, JudgesPanel, Routine
+from competition.rules import Apparatus, CompetitionState, Gender
+from competition.tests.conftest import add_judges, make_gymnast
+
+pytestmark = pytest.mark.django_db
+
+User = get_user_model()
+
+
+def panel_for(competition: Competition, pair_number: int, gender: Gender) -> JudgesPanel:
+    return competition.judges_panels.get(pair_number=pair_number, gender=gender)
+
+
+@pytest.fixture
+def floor_women(running_competition):
+    """2 groups, rotation 1: panel pair 1 judges floor; group 1 is there."""
+    return panel_for(running_competition, 1, Gender.WOMEN)
+
+
+@pytest.fixture
+def judge(client, floor_women):
+    client.force_login(floor_women.user)
+    return client
+
+
+def submit(client, **data):
+    data = {"op": "save", "id": str(uuid.uuid4()), "apparatus": "FX_W", "rotation": 1,
+            "d": "3,4", "e": "8.25", "nd": ""} | data
+    response = client.post(reverse("competition:judge_submit"), json.dumps(data), content_type="application/json")
+    return response, response.json()
+
+
+def gymnast_on_floor(competition, gender=Gender.WOMEN):
+    return make_gymnast(competition.teams.get(group=1), gender)
+
+
+# --- Login (§2.2) --------------------------------------------------------------------
+
+
+def login(client, username, password):
+    return client.post(reverse("competition:judge_login"), {"username": username, "password": password})
+
+
+def test_judges_panel_logs_in_with_printed_credentials(client, running_competition):
+    panel, password = services.new_passwords([panel_for(running_competition, 1, Gender.WOMEN)])[0]
+    response = login(client, panel.user.username, password)
+    assert response.status_code == 302
+    assert response["Location"] == reverse("competition:tablet")
+
+
+def test_organizers_cannot_use_the_judge_login(client, running_competition):
+    User.objects.create_user("orga", password="geheim-123", is_staff=True)
+    response = login(client, "orga", "geheim-123")
+    assert "kein Login eines Kampfgerichts" in response.content.decode()
+
+
+def test_logins_of_archived_competitions_no_longer_work(client, running_competition):
+    panel, password = services.new_passwords([panel_for(running_competition, 1, Gender.WOMEN)])[0]
+    Competition.objects.filter(pk=running_competition.pk).update(state=CompetitionState.ARCHIVED)
+    response = login(client, panel.user.username, password)
+    assert "abgeschlossenen Wettkampf" in response.content.decode()
+
+
+def test_a_session_ends_when_the_competition_is_archived(judge, running_competition):
+    Competition.objects.filter(pk=running_competition.pk).update(state=CompetitionState.ARCHIVED)
+    response = judge.get(reverse("competition:tablet"))
+    assert response.status_code == 302
+    assert reverse("competition:judge_login") in response["Location"]
+    assert judge.get(reverse("competition:tablet")).status_code == 302  # logged out
+
+
+def test_visitors_and_organizers_are_sent_to_the_judge_login(client, running_competition):
+    assert reverse("competition:judge_login") in client.get(reverse("competition:tablet"))["Location"]
+    client.force_login(User.objects.create_user("orga", password="x", is_staff=True))
+    assert reverse("competition:judge_login") in client.get(reverse("competition:tablet"))["Location"]
+
+
+def test_background_requests_get_401_instead_of_the_login_page(client, running_competition):
+    response = client.get(reverse("competition:tablet"), headers={"HX-Request": "true"})
+    assert response.status_code == 401
+    response, data = submit(client, gymnast=1)
+    assert response.status_code == 401
+
+
+# --- What the panel sees -----------------------------------------------------------------
+
+
+def test_tablet_shows_the_apparatus_teams_and_gymnasts_of_the_panels_gender(judge, running_competition):
+    team = running_competition.teams.get(group=1)
+    eva = make_gymnast(team, Gender.WOMEN, name="Eva")
+    make_gymnast(team, Gender.MEN, name="Max")
+    make_gymnast(running_competition.teams.get(group=2), Gender.WOMEN, name="Ida")
+    response = judge.get(reverse("competition:tablet"))
+    view = response.context["view"]
+    assert view.apparatus == Apparatus.FLOOR_WOMEN and view.rotation == 1 and view.editable
+    assert [t.name for t in view.teams] == [team.name]
+    assert [g.name for g in view.teams[0].gymnasts] == ["Eva"]
+    content = response.content.decode()
+    assert f'data-gymnast="{eva.pk}"' in content
+    assert "0 von 3" in content
+    assert 'hx-trigger="every 4s' in content
+
+
+def test_tablet_before_the_start(client, ready_competition):
+    client.force_login(panel_for(ready_competition, 1, Gender.WOMEN).user)
+    assert "noch nicht begonnen" in client.get(reverse("competition:tablet")).content.decode()
+
+
+def test_tablet_of_an_idle_panel(client, ready_competition):
+    ready_competition.num_groups = 3
+    ready_competition.save()
+    services.sync_judges_panels(ready_competition)
+    add_judges(ready_competition)
+    services.start_competition(ready_competition)
+    client.force_login(panel_for(ready_competition, 4, Gender.MEN).user)  # beam / parallel bars idle in rotation 1
+    content = client.get(reverse("competition:tablet")).content.decode()
+    assert "Pause" in content
+    assert "Durchgang 2: Barren" in content
+
+
+def test_gymnasts_are_blocked_when_the_team_reached_the_limit(judge, running_competition):
+    for _ in range(3):
+        _, data = submit(judge, gymnast=gymnast_on_floor(running_competition).pk)
+        assert data["ok"]
+    fourth = gymnast_on_floor(running_competition)
+    view = judge.get(reverse("competition:tablet")).context["view"]
+    entry = next(g for g in view.teams[0].gymnasts if g.id == fourth.pk)
+    assert entry.blocked
+
+
+# --- Saving scores ------------------------------------------------------------------------
+
+
+def test_a_score_is_saved_and_resending_it_changes_nothing(judge, running_competition):
+    gymnast = gymnast_on_floor(running_competition)
+    routine_id = str(uuid.uuid4())
+    response, data = submit(judge, gymnast=gymnast.pk, id=routine_id)
+    assert response.status_code == 200 and data["total"] == "11.65"
+    submit(judge, gymnast=gymnast.pk, id=routine_id)
+    routine = Routine.objects.get()
+    assert str(routine.pk) == routine_id and routine.total == 11650
+
+
+def test_a_second_submission_for_the_same_gymnast_updates_the_routine(judge, running_competition):
+    """E.g. the tablet was reloaded offline and the score entered again with a new id."""
+    gymnast = gymnast_on_floor(running_competition)
+    submit(judge, gymnast=gymnast.pk)
+    submit(judge, gymnast=gymnast.pk, e="9")
+    assert Routine.objects.get().execution == 9000
+
+
+def test_deleting_a_routine_twice_is_harmless(judge, running_competition):
+    gymnast = gymnast_on_floor(running_competition)
+    submit(judge, gymnast=gymnast.pk)
+    for _ in range(2):
+        response, data = submit(judge, op="delete", gymnast=gymnast.pk)
+        assert data == {"ok": True}
+    assert not Routine.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"apparatus": "FX_M"}, "wertet in Durchgang 1 nicht"),  # the men's panel's apparatus
+        ({"apparatus": "VT_W"}, "wertet in Durchgang 1 nicht"),  # another pair
+        ({"rotation": 2}, "nicht mehr aktiv"),  # stale page
+        ({"e": "10.5"}, "zwischen 0 und 10"),
+        ({"e": ""}, "E fehlt"),
+        ({"d": "3.123"}, "Nachkommastellen"),
+    ],
+)
+def test_invalid_submissions_are_rejected(judge, running_competition, change, message):
+    gymnast = gymnast_on_floor(running_competition)
+    response, data = submit(judge, gymnast=gymnast.pk, **change)
+    assert response.status_code == 422
+    assert message in data["error"]
+    assert not Routine.objects.exists()
+
+
+def test_gymnasts_of_another_group_or_gender_are_rejected(judge, running_competition):
+    other_group = make_gymnast(running_competition.teams.get(group=2), Gender.WOMEN)
+    response, data = submit(judge, gymnast=other_group.pk)
+    assert response.status_code == 422 and "turnt in diesem Durchgang nicht" in data["error"]
+    man = gymnast_on_floor(running_competition, Gender.MEN)
+    response, data = submit(judge, gymnast=man.pk)
+    assert response.status_code == 422 and "nur Turnerinnen" in data["error"]
+
+
+def test_the_fourth_routine_is_rejected(judge, running_competition):
+    for _ in range(3):
+        submit(judge, gymnast=gymnast_on_floor(running_competition).pk)
+    response, data = submit(judge, gymnast=gymnast_on_floor(running_competition).pk)
+    assert response.status_code == 422 and "bereits 3 Übungen" in data["error"]
+
+
+def test_a_used_routine_id_cannot_take_over_another_routine(judge, running_competition):
+    first = gymnast_on_floor(running_competition)
+    _, data = submit(judge, gymnast=first.pk)
+    response, data = submit(judge, gymnast=gymnast_on_floor(running_competition).pk, id=data["id"])
+    assert response.status_code == 422
+    assert Routine.objects.get().gymnast == first
+
+
+def test_malformed_submissions_are_rejected(judge, running_competition):
+    response = judge.post(reverse("competition:judge_submit"), "{", content_type="application/json")
+    assert response.status_code == 400
+    response, _ = submit(judge, gymnast="abc")
+    assert response.status_code == 400
+    response, _ = submit(judge, gymnast=gymnast_on_floor(running_competition).pk, id="kaputt")
+    assert response.status_code == 400
+
+
+# --- Completing the apparatus (§6.1) -----------------------------------------------------
+
+
+def complete(client, apparatus="FX_W", rotation=1):
+    return client.post(
+        reverse("competition:judge_complete"), {"apparatus": apparatus, "rotation": rotation}, follow=True
+    )
+
+
+def messages_of(response):
+    return [str(m) for m in response.context["messages"]]
+
+
+def test_completing_the_apparatus_locks_it_for_the_panel(judge, running_competition):
+    gymnast = gymnast_on_floor(running_competition)
+    response = complete(judge)
+    assert "ist abgeschlossen" in messages_of(response)[0]
+    running_competition.refresh_from_db()
+    assert running_competition.completed_apparatus == ["FX_W"]
+    response, data = submit(judge, gymnast=gymnast.pk)
+    assert response.status_code == 422 and "Nur Organisatoren" in data["error"]
+    assert "Änderungen sind nur noch durch die Organisation" in judge.get(reverse("competition:tablet")).content.decode()
+
+
+def test_a_panel_cannot_complete_another_apparatus(judge, running_competition):
+    response = complete(judge, apparatus="FX_M")
+    assert "wertet in Durchgang 1 nicht" in messages_of(response)[0]
+    running_competition.refresh_from_db()
+    assert running_competition.completed_apparatus == []
+
+
+def test_after_the_rotation_ends_the_panel_moves_on(judge, running_competition, floor_women):
+    competition = running_competition
+    for apparatus in (Apparatus.FLOOR_WOMEN, Apparatus.FLOOR_MEN, Apparatus.VAULT_WOMEN, Apparatus.VAULT_MEN):
+        competition = services.complete_apparatus(competition, apparatus)
+    services.end_rotation(competition)
+    view = judge.get(reverse("competition:tablet")).context["view"]
+    assert view.rotation == 2 and view.apparatus == Apparatus.UNEVEN_BARS  # 2 groups: floor, then bars
+    gymnast = gymnast_on_floor(running_competition)
+    response, data = submit(judge, gymnast=gymnast.pk)  # a score for rotation 1, sent too late
+    assert response.status_code == 422

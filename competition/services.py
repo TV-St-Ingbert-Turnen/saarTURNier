@@ -199,3 +199,77 @@ def delete_gymnast(gymnast: Gymnast) -> None:
     """A gymnast with routines can be renamed but not deleted (§4.1)."""
     rules.check_gymnast_deletable(gymnast.routines.exists())
     gymnast.delete()
+
+
+# --- Judges panels (§2.2) ----------------------------------------------------------
+
+
+def check_judge_access(panel: JudgesPanel, apparatus: Apparatus, expected_rotation: int | None) -> Competition:
+    """A judges panel acts only on the apparatus it covers in the active rotation, and only
+    while that apparatus is OPEN (§2.2). Call inside a transaction; locks the competition."""
+    competition = Competition.objects.select_for_update().get(pk=panel.competition_id)
+    status = competition.status
+    if competition.state != CompetitionState.RUNNING or status.active_rotation is None:
+        raise RuleViolation("Der Wettkampf läuft gerade nicht.")
+    _expect_rotation(status, expected_rotation)
+    rotation = status.active_rotation
+    covered = rules.panel_apparatus(competition.num_groups, panel.pair_number, Gender(panel.gender), rotation)
+    if covered != apparatus:
+        raise RuleViolation(f"Ihr Kampfgericht wertet in Durchgang {rotation} nicht {apparatus.label}.")
+    if not status.judges_may_edit(apparatus):
+        raise RuleViolation(f"{apparatus.label} ist abgeschlossen. Nur Organisatoren können es wieder öffnen.")
+    return competition
+
+
+def _judged_gymnast(competition: Competition, gymnast_id: int, apparatus: Apparatus, rotation: int) -> Gymnast:
+    gymnast = Gymnast.objects.select_related("team").filter(pk=gymnast_id, team__competition=competition).first()
+    if gymnast is None:
+        raise RuleViolation("Diese Person gibt es in diesem Wettkampf nicht.")
+    if rules.rotation_of_routine(gymnast.team.group, apparatus) != rotation:
+        raise RuleViolation(f"{gymnast.team.name} turnt in diesem Durchgang nicht an {apparatus.label}.")
+    return gymnast
+
+
+@transaction.atomic
+def judge_save_routine(
+    panel: JudgesPanel,
+    *,
+    routine_id: uuid.UUID,
+    gymnast_id: int,
+    apparatus: Apparatus,
+    rotation: int,
+    difficulty: int,
+    execution: int,
+    neutral: int,
+) -> Routine:
+    """A judges panel enters or changes a score. Resending the same submission is harmless:
+    the routine of a gymnast on an apparatus is updated, never added twice (§10)."""
+    competition = check_judge_access(panel, apparatus, rotation)
+    gymnast = _judged_gymnast(competition, gymnast_id, apparatus, rotation)
+    existing = Routine.objects.filter(gymnast=gymnast, apparatus=apparatus.value).first()
+    if existing is None and Routine.objects.filter(pk=routine_id).exists():
+        raise RuleViolation("Diese Übungs-ID ist schon vergeben.")
+    return save_routine(
+        routine_id=existing.pk if existing else routine_id,
+        gymnast=gymnast,
+        apparatus=apparatus,
+        difficulty=difficulty,
+        execution=execution,
+        neutral=neutral,
+    )
+
+
+@transaction.atomic
+def judge_delete_routine(panel: JudgesPanel, *, gymnast_id: int, apparatus: Apparatus, rotation: int) -> None:
+    """A judges panel deletes a routine, e.g. one entered for the wrong gymnast. Deleting a
+    routine that is already gone is harmless."""
+    competition = check_judge_access(panel, apparatus, rotation)
+    gymnast = _judged_gymnast(competition, gymnast_id, apparatus, rotation)
+    Routine.objects.filter(gymnast=gymnast, apparatus=apparatus.value).delete()
+
+
+def judge_complete_apparatus(panel: JudgesPanel, apparatus: Apparatus, rotation: int) -> Competition:
+    """The judges panel marks its apparatus as completed, also with 0 routines (§6.1)."""
+    with transaction.atomic():
+        competition = check_judge_access(panel, apparatus, rotation)
+        return complete_apparatus(competition, apparatus, expected_rotation=rotation)

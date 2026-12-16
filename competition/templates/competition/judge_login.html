@@ -1,0 +1,22 @@
+{% extends "competition/judge_base.html" %}
+
+{% block title %}Anmeldung Kampfgericht{% endblock %}
+
+{% block content %}
+<section class="card login-card">
+  <h1>Kampfgericht anmelden</h1>
+  <p class="muted">Benutzername und Passwort stehen auf dem Zettel für dieses Tablet.</p>
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<ul class="messages">{% for error in form.non_field_errors %}<li class="error">{{ error }}</li>{% endfor %}</ul>{% endif %}
+    <label class="field">Benutzername
+      <input name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" required autofocus>
+    </label>
+    <label class="field">Passwort
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="primary big">Anmelden</button>
+  </form>
+</section>
+{% endblock %}
