@@ -260,7 +260,7 @@ def check_judge_access(panel: JudgesPanel, apparatus: Apparatus, expected_rotati
     if covered != apparatus:
         raise RuleViolation(f"Ihr Kampfgericht wertet in Durchgang {rotation} nicht {apparatus.label}.")
     if not status.judges_may_edit(apparatus):
-        raise RuleViolation(f"{apparatus.label} ist abgeschlossen. Nur Organisatoren können es wieder öffnen.")
+        raise RuleViolation(f"{apparatus.label} ist abgeschlossen. Nur die Wettkampfleitung kann es wieder öffnen.")
     return competition
 
 

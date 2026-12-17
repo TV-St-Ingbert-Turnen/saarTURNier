@@ -15,6 +15,16 @@
   /* Team members: no row titles above the name fields (the name is in the field) */
   .no-row-titles td.original p { display: none; }
   .inline-group .tabular fieldset.no-row-titles tr.has_original td { padding-top: 8px; }
+  /* Team names on the competition page: a link, editable after a click on the pencil */
+  .linked-name a { font-weight: 600; }
+  .linked-name .edit-name { background: none; border: 0; cursor: pointer; color: var(--body-quiet-color); font-size: 1rem; padding: 0 0.3rem; }
+  .linked-name .edit-name:hover { color: var(--link-fg); }
+  /* Judges: one field per name */
+  .names { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+  .names input { width: 12rem; }
+  .names .add-name { background: none; border: 1px dashed var(--border-color); border-radius: 4px; padding: 0.25rem 0.5rem; cursor: pointer; color: var(--link-fg); }
+  /* Team members: header rows for women and men */
+  tr.gender-head th { background: var(--darkened-bg); font-weight: 600; text-transform: none; padding: 6px 8px; border-top: 2px solid var(--accent); }
   /* Start checklist on the competition page */
   ul.checklist { margin: 0.2rem 0 0.6rem; padding-left: 1.2rem; }
   ul.checklist li { list-style: disc; }

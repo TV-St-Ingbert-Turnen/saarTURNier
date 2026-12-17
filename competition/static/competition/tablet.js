@@ -128,7 +128,7 @@
       if (failed.length) {
         const title = document.createElement("h2");
         title.className = "error-title";
-        title.textContent = "Nicht gespeichert – bitte prüfen oder die Organisation informieren";
+        title.textContent = "Nicht gespeichert – bitte prüfen oder die Wettkampfleitung informieren";
         const list = document.createElement("ul");
         failed.forEach((item, index) => {
           const li = document.createElement("li");
@@ -286,7 +286,7 @@
     const count = Number(data.routines || 0);
     const routines = count === 1 ? "1 Übung" : `${count} Übungen`;
     return `${data.label || "Gerät"} abschließen? In diesem Durchgang sind ${routines} gewertet. ` +
-      "Danach kann nur noch die Organisation Wertungen ändern.";
+      "Danach kann nur noch die Wettkampfleitung Wertungen ändern.";
   }
 
   document.addEventListener("submit", function (event) {

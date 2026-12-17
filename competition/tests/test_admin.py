@@ -354,8 +354,8 @@ def _panel_forms(response):
     return next(f for f in response.context["inline_admin_formsets"] if f.formset.model is JudgesPanel).formset
 
 
-def _post_judges(client, competition, names: list[str]):
-    """Submit the competition page with the given judge names, one per panel, in panel order."""
+def _post_judges(client, competition, names: list[list[str]]):
+    """Submit the competition page with the given judge names per panel, in panel order."""
     url = reverse("admin:competition_competition_change", args=[competition.pk])
     response = client.get(url)
     data = {"name": competition.name, "date": str(competition.date), "num_groups": competition.num_groups}
@@ -375,20 +375,36 @@ def _post_judges(client, competition, names: list[str]):
 
 def test_judge_names_are_entered_on_the_competition_page(organizer_client, ready_competition):
     panels = list(ready_competition.judges_panels.all())
-    names = ["Anna, Bert", "Carla", "Dora", "Emil"][: len(panels)]
+    names = [["Anna", " Bert ", ""], ["Carla"], ["Dora"], ["Emil"]][: len(panels)]  # one field per name
     response = _post_judges(organizer_client, ready_competition, names)
     assert response.status_code == 302, response.context and response.context["errors"]
-    assert [", ".join(j.name for j in p.judges.all()) for p in ready_competition.judges_panels.all()] == names
-    _post_judges(organizer_client, ready_competition, ["Anna"] + names[1:])
+    assert [[j.name for j in p.judges.all()] for p in ready_competition.judges_panels.all()] == [
+        ["Anna", "Bert"], ["Carla"], ["Dora"], ["Emil"]
+    ][: len(panels)]
+    _post_judges(organizer_client, ready_competition, [["Anna"]] + names[1:])
     assert [j.name for j in panels[0].judges.all()] == ["Anna"]
+    content = organizer_client.get(reverse("admin:competition_competition_change", args=[ready_competition.pk])).content.decode()
+    assert 'value="Anna" class="vTextField"' in content and "+ Kampfrichter/in" in content
 
 
 def test_judge_names_cannot_be_emptied_after_the_start(organizer_client, running_competition):
-    names = ["" if i == 0 else ", ".join(j.name for j in p.judges.all())
+    names = [[""] if i == 0 else [j.name for j in p.judges.all()]
              for i, p in enumerate(running_competition.judges_panels.all())]
     response = _post_judges(organizer_client, running_competition, names)
     assert response.status_code == 200
     assert "Mindestens eine Kampfrichterin oder ein Kampfrichter." in response.content.decode()
+
+
+def test_team_rows_show_the_name_once_as_a_link(organizer_client, ready_competition):
+    team = ready_competition.teams.get(name="TV A")
+    url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
+    content = organizer_client.get(url).content.decode()
+    team_url = reverse("admin:competition_team_change", args=[team.pk])
+    assert f'<span class="linked-name"><a href="{team_url}"' in content
+    assert 'name="teams-0-name" value="TV A" class="vTextField" maxlength="200" hidden' in content  # pencil reveals it
+    services.start_competition(ready_competition)
+    content = organizer_client.get(url).content.decode()
+    assert f'<a href="{team_url}">TV A</a>' in content  # read-only while running, still a link
 
 
 def test_team_page_offers_five_rows_and_lists_women_first(organizer_client, ready_competition):
@@ -400,7 +416,7 @@ def test_team_page_offers_five_rows_and_lists_women_first(organizer_client, read
     assert [form.instance.name for form in formset.initial_forms] == ["Zoe", "Adam"]
     assert len(formset.extra_forms) == 5
     content = response.content.decode()
-    assert "no-row-titles" in content
+    assert "no-row-titles gender-sections" in content  # admin_inlines.js adds the women/men header rows
     assert "Sichern und neu hinzufügen" not in content
 
 

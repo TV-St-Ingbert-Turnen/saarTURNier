@@ -130,7 +130,28 @@ def _changelist_url(model, competition: Competition) -> str:
 # --- Competition --------------------------------------------------------------
 
 
+class LinkedNameInput(forms.TextInput):
+    """A team's name shown as a link to its page; the pencil next to it reveals the field."""
+
+    template_name = "admin/competition/widgets/linked_name.html"
+
+    def __init__(self, url: str, attrs=None):
+        super().__init__({**(attrs or {}), "hidden": True})
+        self.url = url
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["widget"]["url"] = self.url
+        return context
+
+
 class TeamInlineForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk and "name" in self.fields:
+            url = reverse("admin:competition_team_change", args=[self.instance.pk])
+            self.fields["name"].widget = LinkedNameInput(url, self.fields["name"].widget.attrs)
+
     def clean(self):
         cleaned_data = super().clean()
         group = cleaned_data.get("group")
@@ -147,8 +168,21 @@ class TeamInline(admin.TabularInline):
     form = TeamInlineForm
     fields = ["name", "group", "num_gymnasts", "add_routine"]
     readonly_fields = ["num_gymnasts", "add_routine"]
+    classes = ["no-row-titles"]  # the team name links to the team page instead (§4.1)
     extra = 0
-    show_change_link = True  # the team page holds its team members, editable while running (§4.1)
+
+    class Media:
+        js = ["competition/admin_inlines.js"]
+
+    def get_fields(self, request, obj=None):
+        if not _in_setup(obj):
+            return ["team_link", "group", "num_gymnasts", "add_routine"]
+        return self.fields
+
+    @admin.display(description="Name")
+    def team_link(self, obj):
+        # The team page holds the team members, editable while running (§4.1).
+        return format_html('<a href="{}">{}</a>', reverse("admin:competition_team_change", args=[obj.pk]), obj.name)
 
     @admin.display(description="Turner/innen")
     def num_gymnasts(self, obj):
@@ -162,7 +196,7 @@ class TeamInline(admin.TabularInline):
 
     def get_readonly_fields(self, request, obj=None):
         if not _in_setup(obj):
-            return ["name", "group", "num_gymnasts", "add_routine"]
+            return ["team_link", "group", "num_gymnasts", "add_routine"]
         return super().get_readonly_fields(request, obj)
 
     def has_add_permission(self, request, obj=None):
@@ -175,13 +209,37 @@ class TeamInline(admin.TabularInline):
         return _in_setup(obj) and super().has_delete_permission(request, obj)
 
 
-class JudgesPanelInlineForm(forms.ModelForm):
-    """The judges of a panel as one text field, so that all panels are filled in on one page."""
+class NamesWidget(forms.Widget):
+    """One text field per name, and a button that adds another (admin_inlines.js)."""
 
-    judges = forms.CharField(
-        label="Kampfrichter/innen", required=False,
-        widget=forms.TextInput(attrs={"size": 45, "placeholder": "Namen, durch Komma getrennt"}),
-    )
+    template_name = "admin/competition/widgets/names.html"
+
+    def format_value(self, value):
+        return list(value or []) or [""]
+
+    def value_from_datadict(self, data, files, name):
+        return data.getlist(name) if hasattr(data, "getlist") else data.get(name, [])
+
+    def value_omitted_from_data(self, data, files, name):
+        return name not in data
+
+
+class NamesField(forms.Field):
+    widget = NamesWidget
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = [value]
+        return [name.strip() for name in value or [] if name and name.strip()]
+
+    def has_changed(self, initial, data):
+        return self.to_python(initial) != self.to_python(data)
+
+
+class JudgesPanelInlineForm(forms.ModelForm):
+    """The judges of a panel, one field per name, so that all panels are filled in on one page."""
+
+    judges = NamesField(label="Kampfrichter/innen", required=False)
 
     class Meta:
         model = JudgesPanel
@@ -190,10 +248,10 @@ class JudgesPanelInlineForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
-            self.fields["judges"].initial = ", ".join(judge.name for judge in self.instance.judges.all())
+            self.fields["judges"].initial = [judge.name for judge in self.instance.judges.all()]
 
     def clean_judges(self):
-        names = [name.strip() for name in self.cleaned_data["judges"].split(",") if name.strip()]
+        names = self.cleaned_data["judges"]
         if not names and not self.instance.competition.is_setup:
             # Before the start, the start check reports it; afterwards a panel keeps its judges (§2.2).
             raise forms.ValidationError("Mindestens eine Kampfrichterin oder ein Kampfrichter.")
@@ -227,6 +285,9 @@ class JudgesPanelInline(admin.TabularInline):
     classes = ["no-row-titles"]  # the "Kampfgericht" column names the panel already
     extra = 0
     can_delete = False
+
+    class Media:
+        js = ["competition/admin_inlines.js"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("competition", "user").prefetch_related("judges")
@@ -469,7 +530,10 @@ class GymnastInline(admin.TabularInline):
     form = GymnastInlineForm
     fields = ["name", "gender", "move_to", "add_routine"]
     readonly_fields = ["add_routine"]
-    classes = ["no-row-titles"]  # the name is in the first field already (base_site.html)
+    classes = ["no-row-titles", "gender-sections"]  # admin_inlines.js adds the women/men header rows
+
+    class Media:
+        js = ["competition/admin_inlines.js"]
 
     def get_extra(self, request, obj=None, **kwargs):
         # Several empty rows while teams are being entered; unused rows are ignored.

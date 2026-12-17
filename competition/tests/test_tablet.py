@@ -252,8 +252,8 @@ def test_completing_the_apparatus_locks_it_for_the_panel(judge, running_competit
     running_competition.refresh_from_db()
     assert running_competition.completed_apparatus == ["FX_W"]
     response, data = submit(judge, gymnast=gymnast.pk)
-    assert response.status_code == 422 and "Nur Organisatoren" in data["error"]
-    assert "Änderungen sind nur noch durch die Organisation" in judge.get(reverse("competition:tablet")).content.decode()
+    assert response.status_code == 422 and "Nur die Wettkampfleitung" in data["error"]
+    assert "Änderungen sind nur noch durch die Wettkampfleitung" in judge.get(reverse("competition:tablet")).content.decode()
 
 
 def test_a_panel_cannot_complete_another_apparatus(judge, running_competition):

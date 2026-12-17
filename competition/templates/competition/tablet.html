@@ -36,7 +36,7 @@
     <section class="card notice">
       {% if view.competition.state == "SETUP" %}
         <h1>Der Wettkampf hat noch nicht begonnen</h1>
-        <p>Sobald die Organisation den Wettkampf startet, erscheinen hier die Mannschaften.</p>
+        <p>Sobald die Wettkampfleitung den Wettkampf startet, erscheinen hier die Mannschaften.</p>
         {% include "competition/_next_step.html" %}
       {% else %}
         <h1>Alle Durchgänge sind beendet</h1>
@@ -55,7 +55,7 @@
       <span class="badge apparatus-{{ view.state|lower }}">{% if view.editable %}offen{% else %}abgeschlossen{% endif %}</span>
     </div>
     {% if not view.editable %}
-      <p class="notice-line">Das Gerät ist abgeschlossen. Änderungen sind nur noch durch die Organisation möglich.</p>
+      <p class="notice-line">Das Gerät ist abgeschlossen. Änderungen sind nur noch durch die Wettkampfleitung möglich.</p>
       {% include "competition/_next_step.html" %}
     {% endif %}
 
@@ -90,7 +90,7 @@
         <input type="hidden" name="apparatus" value="{{ view.apparatus.value }}">
         <input type="hidden" name="rotation" value="{{ view.rotation }}">
         <button type="submit" class="primary big">{{ view.apparatus.label }} abschließen</button>
-        <p class="muted">Erst abschließen, wenn alle Übungen gewertet sind. Danach kann nur noch die Organisation ändern.</p>
+        <p class="muted">Erst abschließen, wenn alle Übungen gewertet sind. Danach kann nur noch die Wettkampfleitung ändern.</p>
       </form>
     {% endif %}
   {% endif %}
