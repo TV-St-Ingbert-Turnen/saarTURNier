@@ -1,0 +1,22 @@
+{# The team ranking (§9.2). On phones the pair columns give way to a summary line under the team name. #}
+<div class="table-wrap">
+  <table class="ranking">
+    <thead>
+      <tr><th class="num">Platz</th><th>Mannschaft</th>{% for label in pair_labels %}<th class="num pair-col">{{ label }}</th>{% endfor %}<th class="num">Punkte</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td class="num">{{ row.rank }}.</td>
+          <td>
+            <a href="{{ team_url }}#team-{{ row.team.pk }}">{{ row.team.name }}</a>
+            <span class="pair-line">{% for label, total in row.pairs %}<span>{{ label }} {{ total }}</span>{% endfor %}</span>
+          </td>
+          {% for total in row.pair_totals %}<td class="num pair-col">{{ total }}</td>{% endfor %}
+          <td class="num points"><strong>{{ row.total }}</strong></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="hint">„–“: Diese Mannschaft war bis zu diesem Durchgang noch nicht an diesem Gerätepaar.</p>

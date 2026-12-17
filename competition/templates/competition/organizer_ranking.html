@@ -24,23 +24,8 @@
       <p class="notice-line">Enthält die Wertungen aus Durchgang {{ rotation }}, der noch nicht veröffentlicht ist.
         {% if published_rotation %}Das Publikum sieht den Stand nach Durchgang {{ published_rotation }}.{% else %}Das Publikum sieht noch keine Ergebnisse.{% endif %}</p>
     {% endif %}
-    <div class="table-wrap">
-      <table class="ranking">
-        <thead>
-          <tr><th class="num">Platz</th><th>Mannschaft</th>{% for label in pair_labels %}<th class="num">{{ label }}</th>{% endfor %}<th class="num">Punkte</th></tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
-            <tr>
-              <td class="num">{{ row.rank }}.</td>
-              <td><a href="{% url 'competition:scores' %}#team-{{ row.team.pk }}">{{ row.team.name }}</a></td>
-              {% for total in row.pair_totals %}<td class="num">{{ total }}</td>{% endfor %}
-              <td class="num"><strong>{{ row.total }}</strong></td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+    {% url 'competition:scores' as scores_url %}
+    {% include "competition/_ranking_table.html" with team_url=scores_url %}
   {% endif %}
 </div>
 {% endif %}

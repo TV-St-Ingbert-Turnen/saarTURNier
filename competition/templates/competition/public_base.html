@@ -6,8 +6,9 @@
   <title>{% block title %}Ergebnisse{% endblock %}{% if competition %} · {{ competition.name }}{% endif %} – saarTURNier</title>
   <link rel="stylesheet" href="{% static 'competition/app.css' %}">
   <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'competition/public.js' %}" defer></script>
 </head>
-<body class="public">
+<body class="public" data-pair="1">
   <header class="topbar">
     <img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier">
     {% if competition %}
@@ -27,19 +28,22 @@
         <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
         {% if archived %}<span class="badge state-archived">Archiv</span>{% endif %}
       </div>
-      <div class="filters">
-        <form method="get" action="{% url 'competition:public_index' %}">
-          <input type="hidden" name="ansicht" value="{{ page }}">
-          <label>Wettkampf
-            <select name="wettkampf" onchange="this.form.submit()">
-              {% for other in competitions %}<option value="{{ other.pk }}" {% if other.pk == competition.pk %}selected{% endif %}>{{ other.name }} ({{ other.date|date:"d.m.Y" }})</option>{% endfor %}
-            </select>
-          </label>
-          <noscript><button type="submit">Anzeigen</button></noscript>
-        </form>
-        {% block filters %}{% endblock %}
-      </div>
+      <div class="filters">{% block filters %}{% endblock %}</div>
       {% block content %}{% endblock %}
+      {% if competitions|length > 1 %}
+        {# Other competitions, e.g. the archive (§9.4); at the bottom, so results come first on phones. #}
+        <footer class="competition-select">
+          <form method="get" action="{% url 'competition:public_index' %}">
+            <input type="hidden" name="ansicht" value="{{ page }}">
+            <label>Anderer Wettkampf
+              <select name="wettkampf" onchange="this.form.submit()">
+                {% for other in competitions %}<option value="{{ other.pk }}" {% if other.pk == competition.pk %}selected{% endif %}>{{ other.name }} ({{ other.date|date:"d.m.Y" }})</option>{% endfor %}
+              </select>
+            </label>
+            <noscript><button type="submit">Anzeigen</button></noscript>
+          </form>
+        </footer>
+      {% endif %}
     </div>
     {% else %}
       {% block empty %}{% endblock %}

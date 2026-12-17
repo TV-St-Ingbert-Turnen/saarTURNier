@@ -93,12 +93,28 @@ def selected_rotation(value: str, latest: int) -> tuple[int, str]:
 # --- Team ranking ---------------------------------------------------------------
 
 
+NOT_YET = "–"  # an apparatus pair the team has not performed on up to the selected rotation
+
+
+def pair_total(team: Team, pair: int, total: int, rotation: int) -> str:
+    """A team's subtotal on an apparatus pair, or "–" if its turn there comes later. A pair the
+    team has performed on without counting scores shows 0.00."""
+    if rules.rotation_for(team.group, pair) > rotation:
+        return NOT_YET
+    return rules.format_score(total)
+
+
 @dataclass
 class RankingRow:
     rank: int
     team: Team
     pair_totals: list[str]  # in pair order 1-4
     total: str
+
+    @property
+    def pairs(self) -> list[tuple[str, str]]:
+        """(pair label, subtotal), for the one-line summary on phones."""
+        return [(APPARATUS_PAIRS[pair].label, total) for pair, total in zip(PAIR_NUMBERS, self.pair_totals)]
 
 
 def ranking(published: Published, rotation: int) -> list[RankingRow]:
@@ -108,7 +124,9 @@ def ranking(published: Published, rotation: int) -> list[RankingRow]:
         RankingRow(
             rank=standing.rank,
             team=teams[standing.team],
-            pair_totals=[rules.format_score(standing.pair_totals[pair]) for pair in PAIR_NUMBERS],
+            pair_totals=[
+                pair_total(teams[standing.team], pair, standing.pair_totals[pair], rotation) for pair in PAIR_NUMBERS
+            ],
             total=rules.format_score(standing.total),
         )
         for standing in standings
@@ -165,7 +183,7 @@ class TeamResult:
     rank: int
     team: Team
     total: str
-    column_totals: list[str]  # per shown column: the apparatus pair subtotal
+    column_totals: list[tuple[int, str]]  # per shown column: (apparatus pair, its subtotal or "–")
     sections: list[ResultSection]
 
 
@@ -205,7 +223,7 @@ def individual_results(published: Published, rotation: int, pairs: list[int]) ->
                 rank=standing.rank,
                 team=team,
                 total=rules.format_score(standing.total),
-                column_totals=[rules.format_score(standing.pair_totals[pair]) for pair in pairs],
+                column_totals=[(pair, pair_total(team, pair, standing.pair_totals[pair], rotation)) for pair in pairs],
                 sections=sections,
             )
         )

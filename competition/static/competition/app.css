@@ -94,15 +94,18 @@ table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-al
 .cell { position: relative; min-width: 7.5rem; padding: 0.3rem 0.4rem 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
 .cell.filtered { background: #fafafa; }
 .cell.unpublished { background: var(--open-bg); }
-.cell.readonly span:not(.rotation-mark) { display: block; color: var(--muted); }
-.cell .total { display: block; margin-top: 0.15rem; font-weight: 400; }
+/* Compact cell, public and organizer alike: the total on top, D, E and ND in one small line below. */
+.cell .total { display: block; font-size: 1.05rem; font-weight: 400; min-height: 1.4em; }
+.cell .parts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 0.5rem; font-size: 0.78rem; color: var(--muted); }
+.cell .parts i { font-style: normal; font-size: 0.7rem; margin-right: 0.15rem; }
 .cell.counting .total { font-weight: 700; }
 .cell.counting { box-shadow: inset 3px 0 0 var(--ok); }
 .rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
 .score-cell { margin: 0; }
-.score-cell label { display: flex; justify-content: flex-end; align-items: center; gap: 0.3rem; margin-bottom: 0.1rem; }
-.score-cell label span { font-size: 0.75rem; color: var(--muted); }
-.score-cell input { width: 4.2rem; font: inherit; text-align: right; padding: 0.1rem 0.25rem; border: 1px solid var(--border); border-radius: 4px; }
+.score-cell .fields { display: flex; justify-content: flex-end; gap: 0.25rem; }
+.score-cell label { display: flex; flex-direction: column; align-items: flex-end; margin: 0; }
+.score-cell label span { font-size: 0.7rem; color: var(--muted); line-height: 1.2; }
+.score-cell input { width: 3.5rem; font: inherit; font-size: 0.95rem; text-align: right; padding: 0.1rem 0.25rem; border: 1px solid var(--border); border-radius: 4px; }
 .cell.dirty { outline: 2px solid var(--primary-strong); outline-offset: -2px; }
 .cell.has-error { outline-color: var(--error); }
 .cell-error { margin: 0.2rem 0 0; color: var(--error); font-size: 0.8rem; text-align: left; white-space: normal; max-width: 12rem; }
@@ -152,6 +155,41 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .current-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
 .public table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
 .public table.sheet tr.section-head th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
-.public .cell { min-width: 5.5rem; }
+.public .cell { min-width: 7rem; }
 .groups { padding-left: 1.2rem; }
-.cell.readonly span i { font-style: normal; font-size: 0.75rem; margin-right: 0.2rem; }
+.schedule .teams, .rotation-card .teams { display: block; color: var(--muted); font-size: 0.85rem; }
+.competition-select { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.competition-select select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; max-width: 100%; }
+.rotation-card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0.6rem 0 0; }
+.rotation-card dt { font-weight: 600; }
+.rotation-card dd { margin: 0; }
+.rotation-card.rotation-active { border-color: var(--open); }
+
+/* Shown on phones only (below) */
+.pair-line, .pair-tabs, .schedule-narrow { display: none; }
+
+/* Phones: no sideways scrolling for visitors */
+@media (max-width: 600px) {
+  main { padding: 0.75rem; }
+  .card { padding: 0.75rem; }
+  .topbar { padding: 0.4rem 0.75rem; }
+  /* Team ranking: rank, team, points; the pair subtotals as a line under the team name */
+  .ranking .pair-col { display: none; }
+  .ranking td { vertical-align: top; }
+  .pair-line { display: flex; flex-wrap: wrap; gap: 0 0.8rem; margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted); }
+  /* Individual results: one apparatus pair at a time, chosen with the tabs */
+  .pair-filter { display: none; }
+  .pair-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; position: sticky; top: 0; z-index: 3; padding: 0.4rem 0; background: var(--bg); }
+  .pair-tabs button { padding: 0.45rem 0.4rem; font-size: 0.9rem; }
+  body[data-pair="1"] .pair-tabs [data-pair="1"], body[data-pair="2"] .pair-tabs [data-pair="2"],
+  body[data-pair="3"] .pair-tabs [data-pair="3"], body[data-pair="4"] .pair-tabs [data-pair="4"] {
+    background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600;
+  }
+  body[data-pair="1"] .sheet.all-pairs .pc:not(.p1), body[data-pair="2"] .sheet.all-pairs .pc:not(.p2),
+  body[data-pair="3"] .sheet.all-pairs .pc:not(.p3), body[data-pair="4"] .sheet.all-pairs .pc:not(.p4) { display: none; }
+  .public table.sheet th.name { white-space: normal; }
+  .public .cell { min-width: 0; }
+  /* Progress: one block per rotation */
+  .schedule-wide { display: none; }
+  .schedule-narrow { display: block; }
+}

@@ -106,6 +106,8 @@ def team_sheets(
         Routine.objects.filter(gymnast__team__competition=competition).select_related("gymnast__team")
     )
     counting = counting_ids(routines)
+    status = competition.status
+    reached = status.active_rotation or status.latest_published_rotation  # rotations performed so far
     by_cell = {(r.gymnast_id, r.apparatus): r for r in routines}
 
     sheets = []
@@ -131,12 +133,13 @@ def team_sheets(
                 rows.append(Row(gymnast, cells))
             sections.append(SheetSection(GENDER_LABELS[gender], headers, rows))
 
-        pair_totals = [
-            rules.format_score(
-                sum(r.total for r in team_routines if r.pk in counting and Apparatus(r.apparatus).pair == pair)
-            )
-            for pair in pairs
-        ]
+        pair_totals = []
+        for pair in pairs:
+            on_pair = [r for r in team_routines if Apparatus(r.apparatus).pair == pair]
+            if not on_pair and rules.rotation_for(team.group, pair) > reached:
+                pair_totals.append("–")  # the team's turn on this pair is still to come
+            else:
+                pair_totals.append(rules.format_score(sum(r.total for r in on_pair if r.pk in counting)))
         total = sum(r.total for r in team_routines if r.pk in counting)
         sheets.append(TeamSheet(team, sections, pair_totals, rules.format_score(total)))
     return sheets

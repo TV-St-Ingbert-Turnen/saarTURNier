@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.17)
+# saarTURNier System – Specification (v1.18)
 
 ## Purpose
 
@@ -10,6 +10,11 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.18**
+  - A team's subtotal for an apparatus pair it has not performed on yet, up to the selected rotation, is shown as "–" instead of 0.00 (§9.2).
+  - The progress view names the teams of each rotation group (§9.3).
+  - The competition selector is offered only when there is more than one competition (§9.4).
+  - The public views must be usable on a phone without scrolling sideways (§9.2).
 - **v1.17**
   - Walkthrough step 11 describes how the judges panel pairs follow their routes: with 2 groups, one moves from Floor to Bars, the other stays on Vault for the next group (§12). Wording only.
 - **v1.16**
@@ -495,7 +500,7 @@ Both views show published scores only.
 - The women come first, under a header row naming the women's apparatus of each pair; then a header row naming the men's apparatus, followed by the men. A team without women or without men has only the other section. Every cell belongs to the gymnast's own apparatus of that pair.
 - Each cell shows **D, E, neutral deductions and Total**; an empty cell means the gymnast did not perform on that apparatus
 - Scores that count towards the team result (the best 2 per apparatus) are visibly marked
-- Each team shows its subtotal per apparatus pair, below the column of that pair
+- Each team shows its subtotal per apparatus pair, below the column of that pair; "–" if the team has not performed on that pair yet, up to the selected rotation
 - Scores are shown with two decimals
 
 **Apparatus filter**
@@ -503,23 +508,26 @@ Both views show published scores only.
 - With a filter, each team table shows only that pair's column, with both the women's and the men's section
 
 **Team ranking**
-- Columns: rank, team, one subtotal per apparatus pair, and points (team total)
+- Columns: rank, team, one subtotal per apparatus pair ("–" as in the individual results), and points (team total)
 - Sorted by points; equal points share a rank (no tie-breaks)
 - Points are shown with two decimals
 - No per-team progress column: progress is shown centrally (§9.3)
+
+**Phones**
+- Visitors mostly use phones. All public views fit the screen width without scrolling sideways; for example, the individual results may show one apparatus pair at a time there.
 
 ### 9.3 Competition Progress View
 
 A single public view of where the competition stands. It also serves as the schedule.
 
 - All rotations with their state (PENDING, ACTIVE, COMPLETED)
-- For each rotation, which rotation group is on which apparatus pair
+- For each rotation, which rotation group is on which apparatus pair, with the teams of that group
 - For the active rotation, which apparatus pairs are already completed
 - No scores are shown here; scores appear only through publication (§9.1)
 
 ### 9.4 Competition Selector & Archive
 
-- The public views (§9.2, §9.3) offer a selector for all competitions, labelled with name and date
+- The public views (§9.2, §9.3) offer a selector for all competitions, labelled with name and date, when there is more than one competition
 - The default is the competition that is not archived; if there is none, the most recent archived competition
 - Each competition has its own stable address, so that results can be linked
 - For an archived competition, the views show its final state; the rotation selector works as in §9.2

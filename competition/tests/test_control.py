@@ -260,6 +260,8 @@ def test_women_come_first_under_their_own_apparatus(organizer, running_competiti
     assert cells[("Max", 3)].apparatus == Apparatus.PARALLEL_BARS
     assert cells[("Max", 3)].rotation == 4  # group 1: pair 4 in rotation 4
     content = response.content.decode()
+    assert "{#" not in content and "#}" not in content  # no template comment leaks into the page
+    assert '<span class="fields"><label><span>D</span><input' in content.replace("\n", "").replace("  ", "")
     assert content.index("Stufenbarren") < content.index("Reck")
 
 
@@ -279,7 +281,11 @@ def test_counting_scores_and_subtotals(organizer, running_competition):
     cells, sheet = _cells(organizer.get(reverse("competition:scores")), team)
     counting = sorted(c.total for c in cells.values() if c.routine and c.counting)
     assert counting == ["11.00", "11.50", "12.00"]
-    assert sheet.pair_totals[0] == "34.50"  # floor: women 23.00 + men 11.50
+    # floor: women 23.00 + men 11.50; "–": the group's turn on the other pairs is still to come
+    assert sheet.pair_totals == ["34.50", "–", "–", "–"]
+    other = running_competition.teams.get(group=2)
+    _, other_sheet = _cells(organizer.get(reverse("competition:scores")), other)
+    assert other_sheet.pair_totals == ["–", "0.00", "–", "–"]  # on vault in rotation 1, nothing entered yet
     assert [count for _, count in sheet.sections[0].headers] == ["3/3", "0/3", "0/3", "0/3"]
     assert [count for _, count in sheet.sections[1].headers][0] == "1/3"
     assert sheet.total == "34.50"

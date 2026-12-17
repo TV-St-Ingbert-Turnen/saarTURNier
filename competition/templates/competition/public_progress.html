@@ -3,7 +3,8 @@
 
 {% block content %}
 <h2>Ablauf</h2>
-<div class="table-wrap">
+{# Wide screens: one table. Phones: one block per rotation (see app.css). #}
+<div class="table-wrap schedule-wide">
   <table class="schedule">
     <thead>
       <tr><th>Durchgang</th>{% for label in pair_labels %}<th>{{ label }}</th>{% endfor %}<th>Status</th></tr>
@@ -12,8 +13,11 @@
       {% for rotation in rotations %}
         <tr class="rotation-{{ rotation.state|lower }}">
           <th>{{ rotation.number }}</th>
-          {% for group, completed in rotation.pairs %}
-            <td>{{ group }}{% if completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}</td>
+          {% for pair in rotation.pairs %}
+            <td>
+              {{ pair.group }}{% if pair.completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}
+              {% if pair.teams %}<small class="teams">{{ pair.teams|join:", " }}</small>{% endif %}
+            </td>
           {% endfor %}
           <td><span class="badge rotation-{{ rotation.state|lower }}">{{ rotation.state_label }}</span></td>
         </tr>
@@ -21,13 +25,26 @@
     </tbody>
   </table>
 </div>
+<div class="schedule-narrow">
+  {% for rotation in rotations %}
+    <section class="card rotation-card rotation-{{ rotation.state|lower }}">
+      <div class="title-row">
+        <h3>Durchgang {{ rotation.number }}</h3>
+        <span class="badge rotation-{{ rotation.state|lower }}">{{ rotation.state_label }}</span>
+      </div>
+      <dl>
+        {% for pair in rotation.pairs %}
+          <dt>{{ pair.label }}</dt>
+          <dd>
+            {{ pair.group }}{% if pair.completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}
+            {% if pair.teams %}<small class="teams">{{ pair.teams|join:", " }}</small>{% endif %}
+          </dd>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endfor %}
+</div>
 {% if active_rotation %}
   <p class="hint">Durchgang {{ active_rotation }} läuft. „fertig“: beide Geräte des Gerätepaars sind abgeschlossen. Die Ergebnisse erscheinen, wenn der Durchgang beendet ist.</p>
-{% endif %}
-{% if groups %}
-  <h2>Riegen</h2>
-  <ul class="groups">
-    {% for group, names in groups %}<li><strong>Riege {{ group }}:</strong> {{ names|join:", " }}</li>{% endfor %}
-  </ul>
 {% endif %}
 {% endblock %}

@@ -110,10 +110,18 @@ def individual(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @dataclass
+class ProgressPair:
+    label: str  # the apparatus pair, e.g. "Boden"
+    group: str  # "Riege g" or "frei"
+    teams: list[str]  # the teams of that group
+    completed: bool
+
+
+@dataclass
 class ProgressRotation:
     number: int
     state: RotationState
-    pairs: list[tuple[str, bool]]  # per apparatus pair: ("Riege g" or "frei", completed)
+    pairs: list[ProgressPair]  # in pair order 1-4
 
     @property
     def state_label(self) -> str:
@@ -124,6 +132,9 @@ def progress(request: HttpRequest, pk: int) -> HttpResponse:
     """Where the competition stands; also the schedule (§9.3). Shows no scores."""
     competition = get_object_or_404(Competition, pk=pk)
     status = competition.status
+    groups: dict[int, list[str]] = {}
+    for name, group in competition.teams.order_by("name").values_list("name", "group"):
+        groups.setdefault(group, []).append(name)
     rotations = []
     for rotation in range(1, rules.NUM_ROTATIONS + 1):
         state = status.rotation_state(rotation)
@@ -131,20 +142,18 @@ def progress(request: HttpRequest, pk: int) -> HttpResponse:
         for pair in PAIR_NUMBERS:
             group = rules.group_on_pair(competition.num_groups, rotation, pair)
             completed = group is not None and state == RotationState.ACTIVE and status.pair_completed(rotation, pair)
-            pairs.append((f"Riege {group}" if group else "frei", completed))
+            pairs.append(ProgressPair(
+                APPARATUS_PAIRS[pair].label, f"Riege {group}" if group else "frei", groups.get(group, []), completed
+            ))
         rotations.append(ProgressRotation(rotation, state, pairs))
-    groups: dict[int, list[str]] = {}
-    for name, group in competition.teams.order_by("name").values_list("name", "group"):
-        groups.setdefault(group, []).append(name)
     context = _context(request, competition, "ablauf", status.latest_published_rotation)
     context.update(
         rotations=rotations,
         pair_labels=[APPARATUS_PAIRS[pair].label for pair in PAIR_NUMBERS],
-        groups=sorted((group, names) for group, names in groups.items() if group is not None),
         active_rotation=status.active_rotation,
     )
     etag_parts = (
         competition.pk, competition.name, str(competition.date), competition.state, competition.ended_rotations,
-        competition.completed_apparatus, context["groups"], _competitions_key(),
+        competition.completed_apparatus, sorted(groups.items(), key=lambda item: item[0] or 0), _competitions_key(),
     )
     return _respond(request, "competition/public_progress.html", context, results.fingerprint_of(etag_parts))

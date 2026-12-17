@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from competition import public_views, services
 from competition.models import Competition
-from competition.rules import Apparatus, Gender
+from competition.rules import Apparatus, CompetitionState, Gender
 from competition.tests.conftest import make_competition, make_gymnast
 
 
@@ -74,8 +74,18 @@ def test_ranking_counts_the_best_two_per_apparatus(client, running_competition, 
 
     rows = client.get(_url("public_ranking", competition)).context["rows"]
     assert [(r.rank, r.team.name, r.total) for r in rows] == [(1, "TV A", "21.00"), (2, "TV B", "12.50")]
-    assert rows[0].pair_totals == ["21.00", "0.00", "0.00", "0.00"]
-    assert rows[1].pair_totals == ["0.00", "12.50", "0.00", "0.00"]
+    # "–": the team's turn on that pair comes in a later rotation
+    assert rows[0].pair_totals == ["21.00", "–", "–", "–"]
+    assert rows[1].pair_totals == ["–", "12.50", "–", "–"]
+    assert rows[0].pairs[:2] == [("Boden", "21.00"), ("Sprung", "–")]
+    assert 'class="pair-line"><span>Boden 21.00</span>' in client.get(_url("public_ranking", competition)).content.decode()
+
+
+def test_a_pair_performed_without_counting_scores_shows_zero(client, running_competition, teams):
+    _routine(teams[1], Gender.MEN, Apparatus.VAULT_MEN, 9500)
+    competition = _end_rotation(running_competition)  # TV A was on floor without routines
+    rows = client.get(_url("public_ranking", competition)).context["rows"]
+    assert {row.team.name: row.pair_totals[0] for row in rows} == {"TV A": "0.00", "TV B": "–"}
 
 
 def test_equal_points_share_a_rank(client, running_competition, teams):
@@ -100,10 +110,11 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     assert {name: cell.counting for name, cell in floor.items()} == {"Anna": True, "Berta": True, "Clara": False}
     assert all(cell.current for cell in floor.values())
     assert (floor["Anna"].d, floor["Anna"].e, floor["Anna"].nd, floor["Anna"].total) == ("3.00", "8.00", "0.00", "11.00")
-    assert results[0].column_totals == ["21.00", "0.00", "0.00", "0.00"]
+    assert results[0].column_totals == [(1, "21.00"), (2, "–"), (3, "–"), (4, "–")]
     content = response.content.decode()
-    assert 'class="cell readonly counting current"' in content
-    assert 'class="cell readonly current"' in content
+    assert 'class="cell readonly pc p1 counting current"' in content
+    assert '<nav class="pair-tabs"' in content
+    assert 'class="cell readonly pc p1 current"' in content
     assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
 
 
@@ -119,7 +130,7 @@ def test_columns_are_apparatus_pairs_with_women_first(client, running_competitio
     assert (men.label, [row.gymnast.name for row in men.rows]) == ("männlich", ["Bernd"])
     assert women.apparatus == [Apparatus.FLOOR_WOMEN, Apparatus.VAULT_WOMEN, Apparatus.UNEVEN_BARS, Apparatus.BALANCE_BEAM]
     assert men.apparatus == [Apparatus.FLOOR_MEN, Apparatus.VAULT_MEN, Apparatus.HORIZONTAL_BAR, Apparatus.PARALLEL_BARS]
-    table = response.content.decode().split('<table class="sheet">')[1]
+    table = response.content.decode().split('<table class="sheet all-pairs">')[1]
     assert table.index("weiblich") < table.index("Schwebebalken") < table.index("männlich") < table.index("Barren</th>")
 
 
@@ -134,7 +145,8 @@ def test_apparatus_filter_shows_one_pair_column(client, running_competition, tea
     women, men = response.context["teams"][0].sections
     assert women.apparatus == [Apparatus.BALANCE_BEAM] and men.apparatus == [Apparatus.PARALLEL_BARS]
     assert len(women.rows[0].cells) == 1
-    assert response.context["teams"][0].column_totals == ["0.00"]
+    assert response.context["teams"][0].column_totals == [(4, "–")]
+    assert '<nav class="pair-tabs"' not in response.content.decode()
 
     response = client.get(_url("public_individual", competition, geraet="unbekannt"))
     assert response.context["columns"] == 4
@@ -208,12 +220,22 @@ def test_progress_shows_the_schedule_and_completed_pairs_without_scores(client, 
 
     response = client.get(_url("public_progress", competition))
     rotations = response.context["rotations"]
-    assert rotations[0].pairs == [("Riege 1", True), ("Riege 2", False), ("frei", False), ("frei", False)]
-    assert rotations[1].pairs[1:3] == [("Riege 1", False), ("Riege 2", False)]
+    first = rotations[0].pairs
+    assert [(p.label, p.group, p.teams, p.completed) for p in first] == [
+        ("Boden", "Riege 1", ["TV A"], True), ("Sprung", "Riege 2", ["TV B"], False),
+        ("Stufenbarren / Reck", "frei", [], False), ("Schwebebalken / Barren", "frei", [], False),
+    ]
+    assert [(p.group, p.completed) for p in rotations[1].pairs[1:3]] == [("Riege 1", False), ("Riege 2", False)]
     assert [r.state_label for r in rotations] == ["aktiv", "ausstehend", "ausstehend", "ausstehend"]
     content = response.content.decode()
-    assert "Riege 1:</strong> TV A" in content
+    assert '<small class="teams">TV A</small>' in content
     assert "11.00" not in content
+
+
+def test_the_competition_selector_appears_only_with_several_competitions(client, running_competition):
+    assert "Anderer Wettkampf" not in client.get(_url("public_progress", running_competition)).content.decode()
+    make_competition(name="Vorjahr", date=datetime.date(2020, 3, 14), state=CompetitionState.ARCHIVED)
+    assert "Anderer Wettkampf" in client.get(_url("public_progress", running_competition)).content.decode()
 
 
 def test_archived_competitions_stay_viewable(client, running_competition, teams):

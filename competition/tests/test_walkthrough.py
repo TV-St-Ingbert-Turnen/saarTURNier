@@ -260,7 +260,7 @@ def test_competition_walkthrough():
     assert "Sprung (männlich) ist abgeschlossen." in vault_m.complete()[0]  # 0 routines
     assert "wieder geöffnet" in organizer.control("reopen_apparatus", "VT_W", rotation=1)
     progress = visitor.get("public_progress", competition).context["rotations"][0]
-    assert progress.pairs == [("Riege 1", True), ("Riege 2", False), ("frei", False), ("frei", False)]
+    assert [(p.group, p.completed) for p in progress.pairs] == [("Riege 1", True), ("Riege 2", False), ("frei", False), ("frei", False)]
     assert vault_w.submit("Berta B", e="7")[0] == 200
     vault_w.complete()
     assert Competition.objects.get().status.ready_to_end
@@ -277,7 +277,7 @@ def test_competition_walkthrough():
         assert "noch keine Ergebnisse veröffentlicht" in response.content.decode()
         assert "11.50" not in response.content.decode()
     progress = visitor.get("public_progress", competition).context["rotations"][0]
-    assert progress.pairs == [("Riege 1", True), ("Riege 2", True), ("frei", False), ("frei", False)]
+    assert [(p.group, p.completed) for p in progress.pairs] == [("Riege 1", True), ("Riege 2", True), ("frei", False), ("frei", False)]
 
     # 11. Ending rotation 1 publishes it: shown by default, counting scores marked, the best 2
     #     per apparatus count; rotation 2 starts, and the panels follow their routes.
