@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.23)
+# saarTURNier System – Specification (v1.24)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.24**
+  - Two possible future features: a top scorer per competition, and importing the results of earlier competitions from 2015 onwards (§11).
 - **v1.23**
   - While a new competition is still in setup, the public views open the most recent archived competition by default, so visitors keep seeing the last results until the new competition starts (§9.4). Walkthrough step 17 adjusted (§12).
 - **v1.22**
@@ -601,6 +603,8 @@ Possible future features (not part of this specification):
 - Copying teams, team members or judges panels from an earlier competition
 - CSV import of team members (the file format is still to be specified)
 - Results export: results as CSV and a print view of the results
+- Top scorer per competition: the best individual gymnast of a competition (how this is determined is still to be specified)
+- Import of earlier results: the competitions from 2015 (the first saarTURNier) onwards, from an export of the previous system's database, so that the archive (§9.4) covers all years (the export format is still to be specified)
 
 ---
 
