@@ -361,6 +361,7 @@ class GymnastInlineForm(forms.ModelForm):
 
     move_to = forms.ModelChoiceField(queryset=Team.objects.none(), required=False, label="Mannschaft")
     teams = Team.objects.none()  # the competition's teams, set by GymnastInline.get_formset
+    parent_team: Team | None = None  # the team whose page this is, set by GymnastInline.get_formset
 
     class Meta:
         model = Gymnast
@@ -369,11 +370,13 @@ class GymnastInlineForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["move_to"].queryset = self.teams
-        self.fields["move_to"].empty_label = None
         if self.instance.pk:
+            self.fields["move_to"].empty_label = None
             self.fields["move_to"].initial = self.instance.team_id
         else:
-            # New team members join the team they are added to.
+            # New team members join the team they are added to; show that team, not the first one.
+            self.fields["move_to"].empty_label = "–"
+            self.fields["move_to"].initial = self.parent_team.pk if self.parent_team else None
             self.fields["move_to"].disabled = True
             self.fields["move_to"].required = False
 
@@ -395,7 +398,7 @@ class GymnastInline(admin.TabularInline):
 
     def get_formset(self, request, obj=None, **kwargs):
         teams = Team.objects.filter(competition=obj.competition) if obj else Team.objects.none()
-        kwargs["form"] = type("GymnastInlineForm", (GymnastInlineForm,), {"teams": teams})
+        kwargs["form"] = type("GymnastInlineForm", (GymnastInlineForm,), {"teams": teams, "parent_team": obj})
         return super().get_formset(request, obj, **kwargs)
 
     @admin.display(description="")

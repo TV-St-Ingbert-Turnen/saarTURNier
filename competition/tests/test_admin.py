@@ -320,6 +320,14 @@ def test_editing_a_routine_shows_its_total(organizer_client, running_competition
     assert form.initial["difficulty"] == "3.40"
 
 
+def test_new_team_member_rows_show_their_own_team(organizer_client, ready_competition):
+    first, second = ready_competition.teams.order_by("name")
+    response = organizer_client.get(reverse("admin:competition_team_change", args=[second.pk]))
+    new_row = response.context["inline_admin_formsets"][0].formset.empty_form
+    assert new_row["move_to"].value() == second.pk  # not the first team of the list
+    assert new_row.fields["move_to"].disabled
+
+
 def test_moving_a_team_member_on_the_team_page(organizer_client, ready_competition):
     first, second = ready_competition.teams.order_by("name")
     gymnast = make_gymnast(first)
