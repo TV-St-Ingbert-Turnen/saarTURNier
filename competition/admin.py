@@ -13,6 +13,7 @@ import json
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponseRedirect
 from django.template.response import TemplateResponse
@@ -659,3 +660,11 @@ class RoutineAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         allowed = obj is None or _is_running(obj.gymnast.team.competition)
         return allowed and super().has_delete_permission(request, obj)
+
+
+# --- Accounts -------------------------------------------------------------------
+
+# Permission groups are not used: organizers are superusers, and judges panel logins are
+# recognized by their panel. Hidden from the admin until organizer rights need them.
+if admin.site.is_registered(Group):
+    admin.site.unregister(Group)

@@ -1,18 +1,25 @@
-/* saarTURNier: shared styles for organizer pages. Plain CSS, no build step. */
+/* saarTURNier: shared styles for all pages. Plain CSS, no build step.
+   Palette: the orange of the saarTURNier logo is the primary colour; the admin uses the
+   same values (templates/admin/base_site.html). Light design only. */
 
 :root {
-  --bg: #f5f6f8;
+  color-scheme: light;
+  --bg: #f6f5f3;
   --card: #fff;
-  --text: #1d2330;
-  --muted: #667085;
-  --border: #d9dde5;
-  --primary: #1f5fa8;
-  --primary-text: #fff;
+  --text: #1e2229;
+  --muted: #6b6760;
+  --border: #ddd8d1;
+  --primary: #f68a30;       /* logo orange: buttons, active navigation */
+  --primary-text: #1e2229;  /* white on orange is too weak (2.4 : 1) */
+  --primary-strong: #b45309;/* links and focus: orange text on white needs a darker tone */
+  --primary-light: #fdebd9;
+  --header: #3b3f46;
+  --header-text: #fff;
   --ok: #1e7b45;
   --ok-bg: #e3f4ea;
-  --open: #9a5b00;
-  --open-bg: #fff1d6;
-  --idle-bg: #eceef2;
+  --open: #1f5fa8;          /* "offen", current rotation, unpublished: blue, apart from the brand orange */
+  --open-bg: #e2edfa;
+  --idle-bg: #efece8;
   --error: #b42318;
   --error-bg: #fde8e7;
 }
@@ -26,12 +33,16 @@ h2 { font-size: 1.2rem; margin: 0 0 0.6rem; }
 h3 { font-size: 1.05rem; margin: 0 0 0.3rem; }
 small, .muted, .meta, .hint { color: var(--muted); font-weight: normal; }
 .meta { margin: 0 0 0.4rem; font-size: 0.9rem; }
-a { color: var(--primary); }
+a { color: var(--primary-strong); }
+:focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 2px; }
 
-.topbar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.6rem 1rem; background: var(--text); color: #fff; }
+.topbar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.5rem 1rem; background: var(--header); color: var(--header-text); }
+.topbar .brand { display: block; height: 2.6rem; width: auto; }
+.topbar .brand-row { display: flex; align-items: center; gap: 1rem; }
 .topbar nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
-.topbar a, .topbar .link { color: #fff; text-decoration: none; opacity: 0.85; }
-.topbar a[aria-current="page"] { opacity: 1; text-decoration: underline; }
+.topbar a, .topbar .link { color: var(--header-text); text-decoration: none; opacity: 0.85; }
+.topbar a:hover, .topbar .link:hover { opacity: 1; }
+.topbar a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--primary); padding-bottom: 0.2rem; }
 .inline { display: inline; margin: 0; }
 
 .title-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
@@ -39,7 +50,7 @@ a { color: var(--primary); }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
 
 button, .button { display: inline-block; font: inherit; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer; text-decoration: none; }
-button.primary, .button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+button.primary, .button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600; }
 button.small { padding: 0.25rem 0.6rem; font-size: 0.9rem; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 button.link { background: none; border: none; padding: 0; }
@@ -92,7 +103,7 @@ table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-al
 .score-cell label { display: flex; justify-content: flex-end; align-items: center; gap: 0.3rem; margin-bottom: 0.1rem; }
 .score-cell label span { font-size: 0.75rem; color: var(--muted); }
 .score-cell input { width: 4.2rem; font: inherit; text-align: right; padding: 0.1rem 0.25rem; border: 1px solid var(--border); border-radius: 4px; }
-.cell.dirty { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cell.dirty { outline: 2px solid var(--primary-strong); outline-offset: -2px; }
 .cell.has-error { outline-color: var(--error); }
 .cell-error { margin: 0.2rem 0 0; color: var(--error); font-size: 0.8rem; text-align: left; white-space: normal; max-width: 12rem; }
 

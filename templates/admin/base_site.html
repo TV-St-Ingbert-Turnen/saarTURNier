@@ -1,12 +1,72 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
+
+{# Light design only, like the rest of saarTURNier: no dark mode stylesheet, no theme switch. #}
+{% block dark-mode-vars %}{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="{{ site_header }}"></a>
+</div>
+{% endblock %}
 
 {% block extrastyle %}{{ block.super }}
 <style>
+  /* The saarTURNier palette (see competition/static/competition/app.css). */
+  :root, html[data-theme] {
+    color-scheme: light;
+    --primary: #3b3f46;            /* module headers */
+    --secondary: #3b3f46;
+    --accent: #f68a30;
+    --primary-fg: #fff;
+    --body-fg: #1e2229;
+    --body-bg: #fff;
+    --body-quiet-color: #6b6760;
+    --body-medium-color: #3b3f46;
+    --body-loud-color: #1e2229;
+    --header-color: #fff;
+    --header-branding-color: #f68a30;
+    --header-bg: #3b3f46;
+    --header-link-color: #fff;
+    --breadcrumbs-fg: #ddd8d1;
+    --breadcrumbs-link-fg: #fff;
+    --breadcrumbs-bg: #4b5058;
+    --link-fg: #b45309;
+    --link-hover-color: #7c3a06;
+    --link-selected-fg: #b45309;
+    --hairline-color: #efece8;
+    --border-color: #ddd8d1;
+    --error-fg: #b42318;
+    --message-success-bg: #e3f4ea;
+    --message-warning-bg: #fdebd9;
+    --message-error-bg: #fde8e7;
+    --message-info-bg: #e2edfa;
+    --darkened-bg: #f6f5f3;
+    --selected-bg: #fdebd9;
+    --selected-row: #fdebd9;
+    --button-fg: #fff;
+    --button-bg: #3b3f46;
+    --button-hover-bg: #1e2229;
+    --default-button-bg: #f68a30;
+    --default-button-hover-bg: #e07a22;
+    --close-button-bg: #6b6760;
+    --close-button-hover-bg: #3b3f46;
+    --delete-button-bg: #b42318;
+    --delete-button-hover-bg: #8f1c13;
+    --object-tools-bg: #6b6760;
+    --object-tools-hover-bg: #3b3f46;
+  }
+  /* White on the logo orange is too weak to read: the main button gets dark text. */
+  .submit-row input.default, input[type=submit].default { color: #1e2229; font-weight: 600; }
+  #header { padding-top: 6px; padding-bottom: 6px; }
+  #site-name .brand { display: block; height: 42px; width: auto; }
+  #user-tools a { border-bottom-color: rgba(255, 255, 255, 0.4); }
+
   /* The competition is the central entity: highlight it on the start page and in the side navigation. */
   .app-competition .model-competition th,
   .app-competition .model-competition td {
     background: var(--selected-bg);
-    border-left: 4px solid var(--primary);
+    border-left: 4px solid var(--accent);
   }
   .app-competition .model-competition td { border-left: none; }
   .app-competition .model-competition th a {

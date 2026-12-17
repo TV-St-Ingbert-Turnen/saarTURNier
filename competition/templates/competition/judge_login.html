@@ -1,6 +1,11 @@
 {% extends "competition/judge_base.html" %}
+{% load static %}
 
 {% block title %}Anmeldung Kampfgericht{% endblock %}
+
+{% block header %}
+<header class="topbar"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier"></header>
+{% endblock %}
 
 {% block content %}
 <section class="card login-card">

@@ -13,7 +13,7 @@
 
 {% block header %}
 <header class="topbar tablet-top">
-  <strong>{{ view.panel.label }}</strong>
+  <span class="brand-row"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier"><strong>{{ view.panel.label }}</strong></span>
   <span id="connection" class="connection ok" role="status">Verbunden</span>
   <form method="post" action="{% url 'competition:judge_logout' %}" class="inline">
     {% csrf_token %}<button type="submit" class="link">Abmelden</button>

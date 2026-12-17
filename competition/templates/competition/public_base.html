@@ -9,7 +9,7 @@
 </head>
 <body class="public">
   <header class="topbar">
-    <strong class="brand">saarTURNier</strong>
+    <img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier">
     {% if competition %}
     <nav>
       <a href="{% url 'competition:public_ranking' competition.pk %}{{ rotation_query }}" {% if page == 'rangliste' %}aria-current="page"{% endif %}>Mannschaftswertung</a>

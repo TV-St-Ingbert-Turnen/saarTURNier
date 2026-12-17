@@ -238,3 +238,8 @@ def test_archived_competitions_stay_viewable(client, running_competition, teams)
 
     # The new competition has nothing published yet
     assert "noch keine Ergebnisse" in client.get(_url("public_ranking", new)).content.decode()
+
+
+def test_pages_show_the_logo(client, running_competition):
+    for url in (_url("public_ranking", running_competition), reverse("competition:judge_login")):
+        assert "competition/logo.svg" in client.get(url).content.decode()

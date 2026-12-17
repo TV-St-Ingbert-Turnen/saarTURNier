@@ -10,7 +10,7 @@
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <header class="topbar">
-    <strong class="brand">saarTURNier</strong>
+    <img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier">
     <nav>
       <a href="{% url 'competition:control' %}" {% if request.resolver_match.url_name == 'control' %}aria-current="page"{% endif %}>Steuerung</a>
       <a href="{% url 'competition:ranking' %}" {% if request.resolver_match.url_name == 'ranking' %}aria-current="page"{% endif %}>Mannschaftswertung</a>

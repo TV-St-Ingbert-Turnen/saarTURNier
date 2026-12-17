@@ -338,3 +338,10 @@ def test_moving_a_team_member_on_the_team_page(organizer_client, ready_competiti
     assert response.status_code == 302, response.content.decode()
     gymnast.refresh_from_db()
     assert gymnast.team == second
+
+
+def test_admin_uses_the_saarturnier_look_without_groups(organizer_client):
+    content = organizer_client.get(reverse("admin:index")).content.decode()
+    assert "competition/logo.svg" in content
+    assert "dark_mode.css" not in content and "theme-toggle" not in content  # light design only
+    assert "Gruppen" not in content  # permission groups are not used
