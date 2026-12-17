@@ -337,3 +337,8 @@ def test_start_page_switches_to_the_new_competition_when_it_starts(client, ready
 
 def test_start_page_opens_a_first_competition_in_setup(client, ready_competition):
     assert client.get(reverse("competition:public_index")).url == _url("public_ranking", ready_competition)
+
+
+def test_pages_offer_the_theme_switch(client, running_competition):
+    content = client.get(_url("public_progress", running_competition)).content.decode()
+    assert "competition/theme.js" in content and 'class="theme-toggle"' in content

@@ -498,3 +498,11 @@ def test_best_per_apparatus_includes_unpublished_scores(organizer, running_compe
     assert "noch nicht veröffentlicht" in content
     assert "11.00" in content
     assert reverse("competition:best") in organizer.get(reverse("competition:control")).content.decode()
+
+
+def test_control_offers_the_theme_switch_and_the_tablet_follows_the_setting(client, organizer, running_competition):
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert "competition/theme.js" in content and 'class="theme-toggle"' in content
+    client.force_login(running_competition.judges_panels.first().user)
+    content = client.get(reverse("competition:tablet")).content.decode()
+    assert "competition/theme.js" in content and "theme-toggle" not in content

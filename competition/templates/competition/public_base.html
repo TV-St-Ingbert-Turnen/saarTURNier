@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}Ergebnisse{% endblock %}{% if competition %} · {{ competition.name }}{% endif %} – saarTURNier</title>
   <link rel="stylesheet" href="{% static 'competition/app.css' %}">
+  <script src="{% static 'competition/theme.js' %}"></script>
   <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'competition/public.js' %}" defer></script>
 </head>
@@ -20,6 +21,7 @@
       {% if archived %}<a href="{% url 'competition:public_best' competition.pk %}" {% if page == 'geraetebeste' %}aria-current="page"{% endif %}>Gerätebeste</a>{% endif %}
     </nav>
     {% endif %}
+    <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln">◐</button>
   </header>
   <main>
     {% if competition %}
