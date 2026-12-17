@@ -1,0 +1,32 @@
+{% comment %}
+  The best per apparatus (§9.5): one small table per apparatus, women's apparatus first.
+  Places that stay equal after Total, E and D are shared, so a table can have more than 3 rows.
+{% endcomment %}
+<div class="best-grid">
+  {% for item in best %}
+  <section class="best">
+    <h3>{{ item.apparatus.label }}</h3>
+    {% if item.entries %}
+    <table class="best-table">
+      <tbody>
+        {% for entry in item.entries %}
+        <tr class="place-{{ entry.place }}">
+          <td class="num place">{{ entry.place }}.</td>
+          <td class="who">{{ entry.routine.gymnast.name }}<small>{{ entry.team.name }}</small></td>
+          {% with cell=entry.cell %}
+          <td class="cell readonly">
+            <strong class="total">{{ cell.total }}</strong>
+            <span class="parts"><span><i>D</i> {{ cell.d }}</span> <span><i>E</i> {{ cell.e }}</span> <span><i>ND</i> {{ cell.nd }}</span></span>
+          </td>
+          {% endwith %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">Noch keine Wertungen.</p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+<p class="legend">Gesamt, darunter D, E und ND · bei gleicher Gesamtwertung entscheidet die höhere E-, dann die höhere D-Note</p>

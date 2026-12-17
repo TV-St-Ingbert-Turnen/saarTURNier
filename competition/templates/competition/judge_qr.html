@@ -1,0 +1,26 @@
+{% extends "competition/judge_base.html" %}
+{% load static %}
+
+{% block title %}Anmeldung Kampfgericht{% endblock %}
+
+{% block header %}
+<header class="topbar"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier"></header>
+{% endblock %}
+
+{% block content %}
+<section class="card login-card">
+  {% if panel %}
+    <h1>{{ panel.label }}</h1>
+    <p class="muted">{{ panel.competition }}</p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="primary big">Anmelden</button>
+    </form>
+  {% else %}
+    <h1>Dieser QR-Code gilt nicht mehr</h1>
+    <p>Die Zugangsdaten wurden inzwischen neu erzeugt, oder der Wettkampf ist abgeschlossen.
+       Bitte den aktuellen Zettel verwenden oder mit Benutzername und Passwort anmelden.</p>
+    <p><a class="button" href="{% url 'competition:judge_login' %}">Zur Anmeldung</a></p>
+  {% endif %}
+</section>
+{% endblock %}

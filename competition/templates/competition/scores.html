@@ -1,0 +1,85 @@
+{% extends "competition/organizer_base.html" %}
+{% load static %}
+
+{% block title %}Einzelergebnisse{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'competition/scores.js' %}" defer></script>
+  <script src="{% static 'competition/score_sheet.js' %}" defer></script>
+{% endblock %}
+
+{% block content %}
+<div class="title-row">
+  <h1>Einzelergebnisse{% if competition %} <small>{{ competition }}</small>{% endif %}</h1>
+</div>
+
+<form method="get" class="filters">
+  <label>Durchgang
+    <select name="rotation" onchange="this.form.submit()">
+      <option value="">alle</option>
+      {% for number in rotation_choices %}<option value="{{ number }}" {% if rotation == number|stringformat:"d" %}selected{% endif %}>{{ number }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Gerät
+    <select name="column" onchange="this.form.submit()">
+      <option value="">alle</option>
+      {% for value, label in column_choices %}<option value="{{ value }}" {% if column == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit">Filtern</button></noscript>
+</form>
+
+{% if sheets %}
+  <nav class="team-index">
+    {% for sheet in sheets %}<a href="#team-{{ sheet.team.pk }}">{{ sheet.team.name }}</a>{% endfor %}
+  </nav>
+  <p class="legend">
+    <strong>Gesamt</strong>, darunter D, E und ND.
+    <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät).
+    <span class="unpublished-sample">Hinterlegt</span>: noch nicht veröffentlicht.
+    D1–D4: Durchgang.
+    {% if running %}Speichern mit Enter oder beim Verlassen der Zelle; alle Felder leeren löscht die Übung; Esc verwirft.{% endif %}
+  </p>
+{% endif %}
+
+{# Refreshed every 2 seconds (§10), but not while a cell has unsaved input (see score_sheet.js). #}
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s [window.scoreSheetIdle ? scoreSheetIdle() : true]"
+     hx-select="#live" hx-swap="outerHTML">
+  {% for sheet in sheets %}
+    <section class="card team-sheet" id="team-{{ sheet.team.pk }}">
+      <div class="title-row">
+        <h2>{{ sheet.team.name }} <small>Riege {{ sheet.team.group }}</small></h2>
+        <span class="team-total">{{ sheet.total }} Punkte</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sheet">
+          {% for section in sheet.sections %}
+            <tbody>
+              <tr class="section-head">
+                <th class="name">{{ section.label }}</th>
+                {% for apparatus, count in section.headers %}<th>{{ apparatus.short_label }} <small>{{ count }}</small></th>{% endfor %}
+              </tr>
+              {% for row in section.rows %}
+                <tr>
+                  <th class="name">{{ row.gymnast.name }}</th>
+                  {% for cell in row.cells %}{% include "competition/_score_cell.html" %}{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          {% empty %}
+            <tbody><tr><td colspan="{{ columns|add:1 }}" class="muted">Noch keine Turner/innen.</td></tr></tbody>
+          {% endfor %}
+          <tfoot>
+            <tr>
+              <th class="name">Wertung</th>
+              {% for total in sheet.pair_totals %}<td><strong>{{ total }}</strong></td>{% endfor %}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  {% empty %}
+    <p>{% if competition %}Noch keine Mannschaften.{% else %}Es gibt noch keinen Wettkampf.{% endif %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

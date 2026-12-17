@@ -1,0 +1,101 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{# Django's dark mode and theme switch stay; the palettes below give both themes the saarTURNier colours. #}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="{{ site_header }}"></a>
+</div>
+{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  /* Team members: no row titles above the name fields (the name is in the field) */
+  .no-row-titles td.original p { display: none; }
+  .inline-group .tabular fieldset.no-row-titles tr.has_original td { padding-top: 8px; }
+  /* Team names on the competition page: a link, editable after a click on the pencil */
+  .linked-name a { font-weight: 600; }
+  .linked-name .edit-name { background: none; border: 0; cursor: pointer; color: var(--body-quiet-color); font-size: 1rem; padding: 0 0.3rem; }
+  .linked-name .edit-name:hover { color: var(--link-fg); }
+  /* Judges: one field per name */
+  .names { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+  .names input { width: 12rem; }
+  .names .add-name { background: none; border: 1px dashed var(--border-color); border-radius: 4px; padding: 0.25rem 0.5rem; cursor: pointer; color: var(--link-fg); }
+  /* Team members: header rows for women and men */
+  tr.gender-head th { background: var(--darkened-bg); font-weight: 600; text-transform: none; padding: 6px 8px; border-top: 2px solid var(--accent); }
+  /* Start checklist on the competition page */
+  ul.checklist { margin: 0.2rem 0 0.6rem; padding-left: 1.2rem; }
+  ul.checklist li { list-style: disc; }
+  /* The saarTURNier palette (see competition/static/competition/app.css). Light: the default and the
+     theme switch's "light"; dark: the system setting (theme "auto") and the theme switch's "dark". */
+  :root, html[data-theme="light"] {
+    color-scheme: light;
+    --primary: #3b3f46;            /* module headers */
+    --secondary: #3b3f46;
+    --accent: #f68a30;
+    --primary-fg: #fff;
+    --body-fg: #1e2229;
+    --body-bg: #fff;
+    --body-quiet-color: #6b6760;
+    --body-medium-color: #3b3f46;
+    --body-loud-color: #1e2229;
+    --header-color: #fff;
+    --header-branding-color: #f68a30;
+    --header-bg: #3b3f46;
+    --header-link-color: #fff;
+    --breadcrumbs-fg: #ddd8d1;
+    --breadcrumbs-link-fg: #fff;
+    --breadcrumbs-bg: #4b5058;
+    --link-fg: #b45309;
+    --link-hover-color: #7c3a06;
+    --link-selected-fg: #b45309;
+    --hairline-color: #efece8;
+    --border-color: #ddd8d1;
+    --error-fg: #b42318;
+    --message-success-bg: #e3f4ea;
+    --message-warning-bg: #fdebd9;
+    --message-error-bg: #fde8e7;
+    --message-info-bg: #e2edfa;
+    --darkened-bg: #f6f5f3;
+    --selected-bg: #fdebd9;
+    --selected-row: #fdebd9;
+    --button-fg: #fff;
+    --button-bg: #3b3f46;
+    --button-hover-bg: #1e2229;
+    --default-button-bg: #f68a30;
+    --default-button-hover-bg: #e07a22;
+    --close-button-bg: #6b6760;
+    --close-button-hover-bg: #3b3f46;
+    --delete-button-bg: #b42318;
+    --delete-button-hover-bg: #8f1c13;
+    --object-tools-bg: #6b6760;
+    --object-tools-hover-bg: #3b3f46;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+{% include "admin/saarturnier_dark_vars.html" %}    }
+  }
+  html[data-theme="dark"] {
+{% include "admin/saarturnier_dark_vars.html" %}  }
+  /* White on the logo orange is too weak to read: the main button gets dark text. */
+  .submit-row input.default, input[type=submit].default { color: #1e2229; font-weight: 600; }
+  #header { padding-top: 6px; padding-bottom: 6px; }
+  #site-name .brand { display: block; height: 42px; width: auto; }
+  #user-tools a { border-bottom-color: rgba(255, 255, 255, 0.4); }
+
+  /* The competition is the central entity: highlight it on the start page and in the side navigation. */
+  .app-competition .model-competition th,
+  .app-competition .model-competition td {
+    background: var(--selected-bg);
+    border-left: 4px solid var(--accent);
+  }
+  .app-competition .model-competition td { border-left: none; }
+  .app-competition .model-competition th a {
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+</style>
+{% endblock %}
+
+{% block userlinks %}<a href="{% url 'competition:control' %}">Wettkampfsteuerung</a> / <a href="{% url 'competition:public_index' %}">Öffentliche Ansicht</a> / {{ block.super }}{% endblock %}

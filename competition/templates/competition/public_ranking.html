@@ -1,0 +1,19 @@
+{% extends "competition/public_base.html" %}
+{% block title %}Mannschaftswertung{% endblock %}
+
+{% block filters %}
+<form method="get">
+  {% include "competition/_rotation_filter.html" %}
+  <noscript><button type="submit">Anzeigen</button></noscript>
+</form>
+{% endblock %}
+
+{% block content %}
+<h2>Mannschaftswertung{% if latest_rotation %} <small>nach Durchgang {{ rotation }}</small>{% endif %}</h2>
+{% if not latest_rotation %}
+  {% include "competition/_not_published.html" %}
+{% else %}
+  {% url 'competition:public_individual' competition.pk as individual_url %}
+  {% include "competition/_ranking_table.html" with team_url=individual_url|add:rotation_query %}
+{% endif %}
+{% endblock %}

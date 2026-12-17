@@ -1,0 +1,10 @@
+{% comment %}The judges panel list on the competition page, with a link to print the logins.
+A link, not a button: the inline sits inside the competition's change form.{% endcomment %}
+{% include "admin/edit_inline/tabular.html" %}
+{% with competition=inline_admin_formset.formset.instance %}
+{% if not competition.is_archived %}
+<p class="judges-panel-credentials">
+  <a class="button" href="{% url 'admin:competition_competition_credentials' competition.pk %}">Zugangsdaten drucken (erzeugt neue Passwörter)</a>
+</p>
+{% endif %}
+{% endwith %}

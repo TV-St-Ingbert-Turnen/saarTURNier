@@ -1,0 +1,32 @@
+{% extends "competition/organizer_base.html" %}
+
+{% block title %}Mannschaftswertung{% endblock %}
+
+{% block content %}
+{% if not competition %}
+  <h1>Mannschaftswertung</h1>
+  <p>Es gibt noch keinen Wettkampf.</p>
+{% else %}
+{# Refreshed every 2 seconds (§10), but not while the selector is open. #}
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s [document.activeElement.tagName !== 'SELECT']"
+     hx-select="#live" hx-swap="outerHTML">
+  <div class="title-row">
+    <h1>Mannschaftswertung <small>{{ competition }}</small></h1>
+  </div>
+  {% if not latest_rotation %}
+    <p>Der Wettkampf hat noch nicht begonnen.</p>
+  {% else %}
+    <form method="get" class="filters">
+      {% include "competition/_rotation_filter.html" %}
+      <noscript><button type="submit">Anzeigen</button></noscript>
+    </form>
+    {% if includes_unpublished %}
+      <p class="notice-line">Enthält die Wertungen aus Durchgang {{ rotation }}, der noch nicht veröffentlicht ist.
+        {% if published_rotation %}Das Publikum sieht den Stand nach Durchgang {{ published_rotation }}.{% else %}Das Publikum sieht noch keine Ergebnisse.{% endif %}</p>
+    {% endif %}
+    {% url 'competition:scores' as scores_url %}
+    {% include "competition/_ranking_table.html" with team_url=scores_url %}
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

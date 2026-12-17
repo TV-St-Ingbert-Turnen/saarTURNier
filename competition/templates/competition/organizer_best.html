@@ -1,0 +1,26 @@
+{% extends "competition/organizer_base.html" %}
+
+{% block title %}Gerätebeste{% endblock %}
+
+{% block content %}
+{% if not competition %}
+  <h1>Gerätebeste</h1>
+  <p>Es gibt noch keinen Wettkampf.</p>
+{% else %}
+{# Refreshed every 2 seconds (§10). #}
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML">
+  <div class="title-row">
+    <h1>Gerätebeste <small>{{ competition }}</small></h1>
+  </div>
+  {% if not latest_rotation %}
+    <p>Der Wettkampf hat noch nicht begonnen.</p>
+  {% else %}
+    {% if includes_unpublished %}
+      <p class="notice-line">Enthält die Wertungen aus Durchgang {{ latest_rotation }}, der noch nicht veröffentlicht ist.</p>
+    {% endif %}
+    <p class="muted">Das Publikum sieht die Gerätebesten erst nach dem Ende des Wettkampfs.</p>
+    {% include "competition/_best_per_apparatus.html" %}
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% load static %}<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Wettkampfsteuerung{% endblock %} – saarTURNier</title>
+  <link rel="stylesheet" href="{% static 'competition/app.css' %}">
+  <script src="{% static 'competition/theme.js' %}"></script>
+  <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="topbar">
+    <img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier">
+    <nav>
+      <a href="{% url 'competition:control' %}" {% if request.resolver_match.url_name == 'control' %}aria-current="page"{% endif %}>Steuerung</a>
+      <a href="{% url 'competition:ranking' %}" {% if request.resolver_match.url_name == 'ranking' %}aria-current="page"{% endif %}>Mannschaftswertung</a>
+      <a href="{% url 'competition:scores' %}" {% if request.resolver_match.url_name == 'scores' %}aria-current="page"{% endif %}>Einzelergebnisse</a>
+      <a href="{% url 'competition:best' %}" {% if request.resolver_match.url_name == 'best' %}aria-current="page"{% endif %}>Gerätebeste</a>
+      <a href="{% url 'admin:index' %}">Verwaltung</a>
+      <form method="post" action="{% url 'admin:logout' %}" class="inline">
+        {% csrf_token %}<button type="submit" class="link">Abmelden</button>
+      </form>
+    </nav>
+    <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln">◐</button>
+  </header>
+  <main>
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

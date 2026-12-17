@@ -1,0 +1,9 @@
+# Test whether Phusion Passenger runs Python apps here (see README.md).
+# This file goes into the document root (the "public" folder); passenger_wsgi.py goes one
+# folder above it, which Passenger uses as the app folder.
+PassengerEnabled on
+PassengerAppType wsgi
+PassengerStartupFile passenger_wsgi.py
+PassengerPython /usr/bin/python3
+# Show the cause of start-up errors instead of a bare "500" (for the test only)
+PassengerFriendlyErrorPages on

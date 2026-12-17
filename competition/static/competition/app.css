@@ -1,0 +1,267 @@
+/* saarTURNier: shared styles for all pages. Plain CSS, no build step.
+   Palette: the orange of the saarTURNier logo is the primary colour; the admin uses the
+   same values (templates/admin/base_site.html). Dark mode: html[data-theme="dark"], set by theme.js
+   from the system setting or the switch in the header. */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f5f3;
+  --card: #fff;
+  --text: #1e2229;
+  --muted: #6b6760;
+  --border: #ddd8d1;
+  --primary: #f68a30;       /* logo orange: buttons, active navigation */
+  --primary-text: #1e2229;  /* white on orange is too weak (2.4 : 1) */
+  --primary-strong: #b45309;/* links and focus: orange text on white needs a darker tone */
+  --primary-light: #fdebd9;
+  --header: #3b3f46;
+  --header-text: #fff;
+  --ok: #1e7b45;
+  --ok-bg: #e3f4ea;
+  --open: #1f5fa8;          /* "offen", current rotation, unpublished: blue, apart from the brand orange */
+  --open-bg: #e2edfa;
+  --idle-bg: #efece8;
+  --error: #b42318;
+  --error-bg: #fde8e7;
+  --button-bg: #fff;
+  --filtered-bg: #fafafa;
+  --input-bg: #fff;
+}
+
+/* Dark mode: the same roles, darker backgrounds and lighter accents; the logo orange stays. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #16181c;
+  --card: #1f2227;
+  --text: #e8e6e3;
+  --muted: #a8a39c;
+  --border: #3a3d43;
+  --primary: #f68a30;
+  --primary-text: #1e2229;
+  --primary-strong: #f9a65c;
+  --primary-light: #4a3220;
+  --header: #2a2d33;
+  --header-text: #fff;
+  --ok: #6fd39a;
+  --ok-bg: #173527;
+  --open: #8dbcf5;
+  --open-bg: #1b2d45;
+  --idle-bg: #2a2d33;
+  --error: #ff8f85;
+  --error-bg: #46201d;
+  --button-bg: #2a2d33;
+  --filtered-bg: #1a1c20;
+  --input-bg: #16181c;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.5rem; margin: 0.5rem 0; }
+h2 { font-size: 1.2rem; margin: 0 0 0.6rem; }
+h3 { font-size: 1.05rem; margin: 0 0 0.3rem; }
+small, .muted, .meta, .hint { color: var(--muted); font-weight: normal; }
+.meta { margin: 0 0 0.4rem; font-size: 0.9rem; }
+a { color: var(--primary-strong); }
+input, select { background-color: var(--input-bg); color: var(--text); }
+:focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 2px; }
+
+.topbar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.5rem 1rem; background: var(--header); color: var(--header-text); }
+.topbar .brand { display: block; height: 2.6rem; width: auto; }
+.topbar .brand-row { display: flex; align-items: center; gap: 1rem; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.topbar a, .topbar .link { color: var(--header-text); text-decoration: none; opacity: 0.85; }
+.topbar a:hover, .topbar .link:hover { opacity: 1; }
+.topbar a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--primary); padding-bottom: 0.2rem; }
+.inline { display: inline; margin: 0; }
+/* Fixed size: the three icons have different widths, the button must not change with them */
+.theme-toggle { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; flex: none; background: none; border: 1px solid transparent; color: var(--header-text); font-size: 1.2rem; line-height: 1; padding: 0; opacity: 0.85; }
+.theme-toggle:hover { opacity: 1; border-color: rgba(255, 255, 255, 0.35); }
+
+.title-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.links { margin-top: 0; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+
+button, .button { display: inline-block; font: inherit; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--border); background: var(--button-bg); color: var(--text); cursor: pointer; text-decoration: none; }
+button.primary, .button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600; }
+button.small { padding: 0.25rem 0.6rem; font-size: 0.9rem; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.link { background: none; border: none; padding: 0; }
+
+.badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem; background: var(--idle-bg); }
+.badge.apparatus-open, .badge.rotation-active, .badge.state-running { background: var(--open-bg); color: var(--open); }
+.badge.apparatus-completed, .badge.rotation-completed { background: var(--ok-bg); color: var(--ok); }
+.state-archived { background: var(--idle-bg); }
+
+.messages { list-style: none; padding: 0; margin: 0 0 1rem; }
+.messages li { padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 0.4rem; background: var(--ok-bg); color: var(--ok); }
+.messages li.error { background: var(--error-bg); color: var(--error); }
+.problems { color: var(--error); }
+
+.pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; }
+.pair { border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; }
+.pair.done { border-color: var(--ok); }
+.apparatus { border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.5rem; }
+.counts { margin: 0 0 0.4rem; padding-left: 1.1rem; font-size: 0.95rem; }
+
+table { border-collapse: collapse; width: 100%; background: var(--card); }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+.schedule tr.rotation-active { background: var(--open-bg); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 1rem; }
+.filters select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; }
+
+/* Score sheet: one table per team, like the public results (§9.2) */
+.team-index { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-bottom: 0.5rem; font-size: 0.95rem; }
+.legend { color: var(--muted); font-size: 0.9rem; }
+.counting-sample { font-weight: 700; color: var(--text); }
+.unpublished-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
+.team-total { font-weight: 700; font-size: 1.1rem; }
+table.sheet th, table.sheet td { border: 1px solid var(--border); vertical-align: top; }
+table.sheet thead th, table.sheet tr.section-head th { text-align: center; background: var(--idle-bg); }
+table.sheet tr.section-head th.name { text-align: left; }
+table.sheet th.name { text-align: left; white-space: nowrap; }
+table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-align: center; }
+.cell { position: relative; min-width: 7.5rem; padding: 0.3rem 0.4rem 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
+.cell.filtered { background: var(--filtered-bg); }
+.cell.unpublished { background: var(--open-bg); }
+/* Compact cell, public and organizer alike: the total on top, D, E and ND in one small line below. */
+.cell .total { display: block; font-size: 1.05rem; font-weight: 400; min-height: 1.4em; }
+.cell .parts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 0.5rem; font-size: 0.78rem; color: var(--muted); }
+.cell .parts i { font-style: normal; font-size: 0.7rem; margin-right: 0.15rem; }
+.cell.counting .total { font-weight: 700; }
+.rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
+.score-cell { margin: 0; }
+.score-cell .fields { display: flex; justify-content: flex-end; gap: 0.25rem; }
+.score-cell label { display: flex; flex-direction: column; align-items: flex-end; margin: 0; }
+.score-cell label span { font-size: 0.7rem; color: var(--muted); line-height: 1.2; }
+.score-cell input { width: 3.5rem; font: inherit; font-size: 0.95rem; text-align: right; padding: 0.1rem 0.25rem; border: 1px solid var(--border); border-radius: 4px; }
+.cell.dirty { outline: 2px solid var(--primary-strong); outline-offset: -2px; }
+.cell.has-error { outline-color: var(--error); }
+.cell-error { margin: 0.2rem 0 0; color: var(--error); font-size: 0.8rem; text-align: left; white-space: normal; max-width: 12rem; }
+
+/* Judges panel tablet: large touch targets (§2.2) */
+.tablet-main { max-width: 60rem; }
+.tablet-top { justify-content: space-between; position: sticky; top: 0; z-index: 5; }
+.connection { padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.95rem; }
+.connection.ok { background: var(--ok-bg); color: var(--ok); }
+.connection.busy { background: var(--open-bg); color: var(--open); }
+.connection.bad { background: var(--error-bg); color: var(--error); font-weight: 700; }
+.connection a { color: inherit; }
+.login-card { max-width: 26rem; margin: 3rem auto; }
+.field { display: block; margin: 0.8rem 0; }
+.field input { display: block; width: 100%; font: inherit; font-size: 1.2rem; padding: 0.6rem; margin-top: 0.3rem; border: 1px solid var(--border); border-radius: 6px; }
+button.big { font-size: 1.15rem; padding: 0.8rem 1.4rem; }
+button.danger { color: var(--error); border-color: var(--error); }
+.notice h1 { font-size: 1.3rem; }
+.notice-line { background: var(--idle-bg); padding: 0.6rem 0.9rem; border-radius: 6px; }
+.team-count { font-weight: 700; }
+.gymnasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; }
+button.gymnast { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; min-height: 3.6rem; font-size: 1.1rem; text-align: left; }
+button.gymnast .score { font-variant-numeric: tabular-nums; color: var(--muted); }
+button.gymnast.scored { background: var(--ok-bg); border-color: var(--ok); }
+button.gymnast.scored .score { color: var(--ok); font-weight: 700; }
+button.gymnast.pending { background: var(--open-bg); border-color: var(--open); }
+button.gymnast.pending .score { color: var(--open); font-weight: 700; }
+.complete { margin: 1.5rem 0; }
+.outbox { border-color: var(--open); }
+.outbox h2 { font-size: 1rem; }
+.outbox .error-title { color: var(--error); }
+.route ol { padding-left: 1.2rem; color: var(--muted); }
+.route li.current { color: var(--text); font-weight: 700; }
+.next-step { margin: 0.6rem 0 0; font-size: 1.1rem; }
+.tablet-status { margin: 0.2rem 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.tablet-status.ok::before { content: "●"; color: var(--ok); margin-right: 0.3rem; }
+.tablet-status.warn { color: var(--error); font-weight: 600; }
+.tablet-status.warn::before { content: "●"; margin-right: 0.3rem; }
+dialog.entry { background: var(--card); color: var(--text); border: none; border-radius: 10px; padding: 1.2rem; width: min(30rem, 94vw); }
+dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
+.entry-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.entry-fields label { font-weight: 700; }
+.entry-fields input { display: block; width: 100%; font: inherit; font-size: 1.6rem; text-align: right; padding: 0.5rem; margin-top: 0.2rem; border: 1px solid var(--border); border-radius: 6px; }
+.entry-total { font-size: 1.3rem; text-align: right; }
+.entry-total output { font-weight: 700; margin-left: 0.5rem; }
+.entry-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+/* Public views */
+.filters form { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; }
+.ranking td.num, .ranking th.num { white-space: nowrap; }
+.public table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
+.public table.sheet tr.section-head th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
+.public .cell { min-width: 7rem; }
+.groups { padding-left: 1.2rem; }
+.schedule .teams, .rotation-card .teams { display: block; color: var(--muted); font-size: 0.85rem; }
+.competition-select { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.competition-select select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; max-width: 100%; }
+.rotation-card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0.6rem 0 0; }
+.rotation-card dt { font-weight: 600; }
+.rotation-card dd { margin: 0; }
+.rotation-card.rotation-active { border-color: var(--open); }
+
+/* The same column widths in every team table; on wider screens also equal pair columns in the ranking */
+.public table.sheet { table-layout: fixed; width: 100%; }
+.public table.sheet th.name { width: 14rem; }
+.public table.sheet:not(.all-pairs) { max-width: 34rem; }  /* one pair: keep the values near the names */
+@media (min-width: 601px) {
+  table.ranking { table-layout: fixed; width: 100%; }
+  table.ranking th:first-child { width: 4.5rem; }
+  table.ranking th:nth-child(2) { width: 16rem; }
+  table.ranking th:last-child { width: 7rem; }
+}
+
+/* Shown on phones only (below) */
+.pair-line, .pair-tabs, .schedule-narrow { display: none; }
+.pending { display: none; margin: 0.4rem 0 0; color: var(--muted); }
+.pending.shown { display: block; }
+
+/* Phones: no sideways scrolling for visitors */
+@media (max-width: 600px) {
+  main { padding: 0.75rem; }
+  .card { padding: 0.75rem; }
+  .topbar { padding: 0.4rem 0.75rem; }
+  /* The theme switch next to the logo, the navigation in a line below */
+  .topbar .theme-toggle { order: 1; }
+  .topbar nav { order: 2; flex-basis: 100%; }
+  /* Team ranking: rank, team, points; the pair subtotals as a line under the team name */
+  .ranking .pair-col { display: none; }
+  .ranking td { vertical-align: top; }
+  .pair-line { display: flex; flex-wrap: wrap; gap: 0 0.8rem; margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted); }
+  /* Individual results: one apparatus pair at a time, chosen with the tabs */
+  .pair-filter { display: none; }
+  .pair-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; position: sticky; top: 0; z-index: 3; padding: 0.4rem 0; background: var(--bg); }
+  .pair-tabs button { padding: 0.45rem 0.4rem; font-size: 0.9rem; }
+  body[data-pair="1"] .pair-tabs [data-pair="1"], body[data-pair="2"] .pair-tabs [data-pair="2"],
+  body[data-pair="3"] .pair-tabs [data-pair="3"], body[data-pair="4"] .pair-tabs [data-pair="4"] {
+    background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600;
+  }
+  body[data-pair="1"] .sheet.all-pairs .pc:not(.p1), body[data-pair="2"] .sheet.all-pairs .pc:not(.p2),
+  body[data-pair="3"] .sheet.all-pairs .pc:not(.p3), body[data-pair="4"] .sheet.all-pairs .pc:not(.p4) { display: none; }
+  /* Only gymnasts with a routine on the shown pair; a team that has not reached it gets one line */
+  body[data-pair="1"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p1),
+  body[data-pair="2"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p2),
+  body[data-pair="3"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p3),
+  body[data-pair="4"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p4),
+  body[data-pair="1"] .sheet.all-pairs.todo-p1, body[data-pair="2"] .sheet.all-pairs.todo-p2,
+  body[data-pair="3"] .sheet.all-pairs.todo-p3, body[data-pair="4"] .sheet.all-pairs.todo-p4 { display: none; }
+  body[data-pair="1"] .pending.p1, body[data-pair="2"] .pending.p2,
+  body[data-pair="3"] .pending.p3, body[data-pair="4"] .pending.p4 { display: block; }
+  .public table.sheet th.name { white-space: normal; width: 55%; }
+  .public .cell { min-width: 0; }
+  /* Progress: one block per rotation */
+  .schedule-wide { display: none; }
+  .schedule-narrow { display: block; }
+}
+
+/* Best per apparatus (§9.5): small tables in a grid, one per apparatus */
+.best-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem 1.25rem; margin-bottom: 1rem; }
+.best { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.8rem; }
+.best h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.best-table { width: 100%; border-collapse: collapse; }
+.best-table td { border-top: 1px solid var(--border); vertical-align: top; padding: 0.3rem 0.4rem; }
+.best-table .place { width: 1.6rem; font-weight: 700; }
+.best-table .who small { display: block; }
+.best-table .cell { min-width: 0; width: 5.5rem; padding-right: 0; }
+.best-table .place { padding-left: 0; }

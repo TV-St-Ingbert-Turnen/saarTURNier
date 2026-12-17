@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.7)
+# saarTURNier System – Specification (v1.23)
 
 ## Purpose
 
@@ -10,6 +10,53 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.23**
+  - While a new competition is still in setup, the public views open the most recent archived competition by default, so visitors keep seeing the last results until the new competition starts (§9.4). Walkthrough step 17 adjusted (§12).
+- **v1.22**
+  - Among equal scores on an apparatus, the higher E score, then the higher D score decides which routines count; if those are equal too, the routine entered first counts. The sums do not change (§8).
+  - New view "best per apparatus": the top 3 gymnasts of each apparatus, with the same tie-break; places that remain equal are shared. Organizers see it at any time with all entered scores; the public sees it once the competition is closed (§2.3, §9.5).
+  - Equal team totals still share a rank (§9.2, §11).
+- **v1.21**
+  - Each login slip carries a QR code that logs its tablet in with one tap; a new password invalidates it (§2.2).
+  - The judges panel view names the panel's next assignment, and the completion question states how many routines were entered (§2.2).
+  - Before the start, the organizer sees what still prevents it, with links to where it is fixed, and hints that do not prevent it (§2.3, §7.1).
+  - Organizers see for each open apparatus whether its panel's tablet is connected and how many scores it has not sent yet (§2.3, §10).
+- **v1.20**
+  - When the individual results show a single apparatus pair (apparatus filter, or one pair at a time on phones), they list only gymnasts with a routine on that pair; a team that has not performed on that pair yet shows one line naming the rotation in which it will (§9.2).
+- **v1.19**
+  - The individual results no longer highlight the routines of the selected rotation; only the counting scores are marked (§9.2).
+- **v1.18**
+  - A team's subtotal for an apparatus pair it has not performed on yet, up to the selected rotation, is shown as "–" instead of 0.00 (§9.2).
+  - The progress view names the teams of each rotation group (§9.3).
+  - The competition selector is offered only when there is more than one competition (§9.4).
+  - The public views must be usable on a phone without scrolling sideways (§9.2).
+- **v1.17**
+  - Walkthrough step 11 describes how the judges panel pairs follow their routes: with 2 groups, one moves from Floor to Bars, the other stays on Vault for the next group (§12). Wording only.
+- **v1.16**
+  - The individual results have one column per apparatus pair instead of six apparatus columns. Each team table lists the women first, under a header naming the women's apparatus, then the men under the men's apparatus; the footer shows the apparatus pair subtotals. The apparatus filter selects one apparatus pair (§9.2).
+- **v1.15**
+  - Organizers can mark an apparatus as completed in place of its judges panel, for example when the panel forgot to (§2.3, §6.1).
+- **v1.14**
+  - CSV import of team members and the results export (CSV, print view) become possible future features (§2.3, §4.1, §11). Team members are entered by hand.
+  - Walkthrough step 2 adjusted (§12).
+- **v1.13**
+  - Organizers see the team ranking including the scores of the active rotation, which are not published yet (§2.3).
+- **v1.12**
+  - The individual results offer an apparatus filter that shows a single apparatus column (§9.2).
+- **v1.11**
+  - Organizers add, edit and delete routines only while the competition is running (§2.3).
+  - Organizers can move a gymnast to another team as long as the gymnast has no routines, in particular during setup (§4.1).
+- **v1.10**
+  - Judges panels, judges panel pairs and their logins are created and assigned automatically, always with the minimum number of judges panel pairs (§2.2, §2.3, §7.1).
+  - Organizers enter the names of the judges of each panel, at least one per panel (§2.2, §7.1).
+  - Generated logins are printed as one slip per tablet (§2.2, §2.3).
+  - Walkthrough step 3 adjusted (§12).
+- **v1.9**
+  - Competitions over time: each competition has a name and a date; several per year are possible, but only one is not archived at any time. Each competition starts empty, and judges panel logins belong to one competition (§1, §2.2, §7.1).
+  - Public competition selector: visitors can view archived competitions (§2.1, §9.4).
+  - Walkthrough: creating the next competition (§12).
+- **v1.8**
+  - Organizers have personal accounts (§2.3).
 - **v1.7**
   - Competition state model: organizers explicitly start the competition, which starts the first rotation; afterwards no teams can be added (§7.1).
   - A competition always has 4 rotations; with fewer than 4 groups, unused apparatus pairs are idle (§3.2, §7.3).
@@ -39,8 +86,11 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ## 1. Scope & Core Assumptions
 
-- Exactly **one active competition** at a time
-- Archived competitions are **read-only via UI**
+- The system holds a series of competitions, typically one per year; several per year must be possible
+- Each competition has a **name** and a **date** (day, month and year)
+- At most **one competition is not archived** at any time. A new competition can be created only after the previous one is archived (§7.1)
+- Each competition starts empty: its teams, team members, judges panels (with their logins), judges panel pairs and routines belong to it alone. Nothing is copied from earlier competitions, and gymnasts are not linked across competitions
+- Archived competitions are **read-only via UI** and remain publicly viewable (§9.4)
 - Corrections to archived data require **direct database changes**
 - The system is **domain-specific**, not a generic scoring framework
 
@@ -55,6 +105,7 @@ This document prescribes **no frameworks or code**, only behaviour and architect
   - published scores (individual results, see §9.2)
   - team rankings (§9.2)
   - competition progress and schedule (§9.3)
+  - the same views for archived competitions (§9.4)
 - Athletes and visitors are the same role
 - Views must be usable on phones, tablets and desktops
 
@@ -63,10 +114,14 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 #### Terms
 - A **judges panel** consists of one or more judges who act as a single unit. It is either a **women's panel** or a **men's panel** and scores only apparatus of its gender.
 - A **judges panel pair** consists of one women's and one men's judges panel that always work together and move together. A judges panel pair is assigned to apparatus pairs: its women's panel judges the pair's women's apparatus, its men's panel the men's apparatus. The judges panel pair has no login or state of its own; each of its two judges panels acts on its own apparatus.
+- Organizers record the **names of the judges** of each judges panel (at least one). The names are for information only; scores belong to the panel, not to a judge (§11).
 
 #### Access
 - One login **per judges panel** (no individual judge identities)
 - One tablet per judges panel
+- Judges panels and their logins belong to one competition; a new competition gets new judges panels with new logins. Logins of an archived competition no longer grant any access
+- The system generates usernames and passwords. Organizers print them as one slip per tablet. A password can be shown only when it is generated; generating a new one logs out a tablet that still uses the old one
+- Each slip also carries a QR code that opens the login of its panel, so that a tablet logs in with one tap instead of typing. The QR code is as secret as the password next to it; generating a new password makes it invalid
 
 #### Fairness & Assignment Invariant (Critical)
 
@@ -81,7 +136,7 @@ This leads to the assignment rules:
 - A judges panel pair **may cover several apparatus pairs**, as long as these are **never in use in the same rotation**.
 - In each rotation, a judges panel pair judges the apparatus pair it covers that is in use in that rotation (at most one).
   When its covered pairs are in use in different rotations, the judges panel pair moves from apparatus pair to apparatus pair.
-- Because of the core rule, these moves follow entirely from the assignment and the schedule (§3.2). Organizers assign judges panel pairs **once per competition**, not per rotation.
+- Because of the core rule, these moves follow entirely from the assignment and the schedule (§3.2). The system always uses the **minimum number** of judges panel pairs (table below) and assigns them **once per competition**, not per rotation.
 - With the schedule of §3.2, this means:
 
   | Rotation groups | Judges panel pairs needed | Movement |
@@ -91,8 +146,8 @@ This leads to the assignment rules:
   | 2 | 2 | One covers Floor and Bars, the other Vault and Beam / Parallel Bars; each alternates between its two pairs |
   | 1 | 1 | Follows the group through all 4 apparatus pairs |
 
-- Assignments are made during setup, validated against these rules, and locked when the competition starts (§7.1).
-  The system shows each judges panel pair's route through the rotations.
+- The system creates the judges panels, judges panel pairs and their logins and assigns them during setup, following the number of rotation groups. When the number of groups changes during setup, it adjusts them. Organizers cannot add, delete or reassign judges panels.
+  The assignment locks when the competition starts (§7.1). The system shows each judges panel pair's route through the rotations.
 
 - Women's and men's judges panels score independently according to their respective rules.
 
@@ -112,34 +167,37 @@ This leads to the assignment rules:
 - Recommended layout: a **team view** showing all gymnasts of one team at once, where the score is entered for the gymnast currently performing
 - For each team, the view shows how many routines have been entered on this apparatus (for example "2 of 3")
 - The view shows the connection status (§10)
+- Before the competition starts, during a pause and after its apparatus is completed, the view names the panel's next assignment (rotation, apparatus, rotation group)
+- Before marking the apparatus as completed, the panel confirms; the question states how many routines were entered on the apparatus in this rotation
 
 ### 2.3 Organizers
 - Full control role
+- Each organizer has a **personal account** (own login and password); organizers can manage the organizer accounts
 - May:
   - start the competition (§7.1)
-  - add, edit and delete routines **at any time**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply
+  - add, edit and delete routines **at any time while the competition is RUNNING**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply. During setup there are no routines, and archived competitions are read-only
+  - mark an **apparatus** as completed in place of its judges panel within an ACTIVE rotation, for example when the panel forgot to (§6.1)
   - reopen an **apparatus** within an ACTIVE rotation (§6.2)
   - end rotations explicitly; this publishes the rotation's results and starts the next rotation (§7.6)
   - close the competition (§7.1)
 - Organizer changes to routines **never change rotation state**
 
 #### Competition Setup
-- Create the competition and its rotation groups
+- Create the competition (name and date) and its rotation groups
 - Create teams; teams are distributed to rotation groups automatically (§3.2), and organizers may move teams between groups
-- Manage team members (gymnasts with name and gender):
-  - by hand in the system, **and**
-  - by **CSV import** (the file format will be specified later)
-- Create judges panels with their login, and reset a panel's password
-- Form judges panel pairs and assign them to apparatus pairs (enforcing the fairness invariant)
+- Manage team members (gymnasts with name and gender) by hand in the system
+- See the judges panels, judges panel pairs and their routes, which the system creates and assigns (§2.2)
+- Enter the names of the judges of each judges panel (at least one per panel)
+- Print the logins of all judges panels, or generate a new password for single panels
 - Teams can be added, moved and deleted **only during setup** (§7.1)
+- Before the start, see what still prevents it (§7.1), each with a link to where it is fixed, and hints that do not prevent it: teams without team members, and logins that have not been printed yet
 
 #### During the Competition
 - Change team members while the competition is running (for example add a late substitute or fix a name). Only organizers can do this. A gymnast who has routines can be renamed but not deleted.
 - See an overview of all scores, filterable by rotation and apparatus; organizers add, edit and delete routines there
-
-#### Results Export
-- Export results as CSV
-- Print view of the results
+- See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
+- See the best per apparatus (§9.5) at any time, with all scores entered so far, including unpublished ones
+- See for each open apparatus whether its judges panel's tablet is connected and how many scores it has not sent yet (§10)
 
 ---
 
@@ -177,8 +235,9 @@ The 8 apparatus form **4 apparatus pairs**, in this fixed order:
 ### 4.1 Teams & Team Members
 
 - Each team has a list of **team members** (gymnasts). A gymnast has a name, a gender and belongs to exactly one team.
-- Team members are registered **before the competition** by organizers, by hand or by CSV import (§2.3; the format will be specified later).
+- Team members are registered **before the competition** by organizers, by hand (§2.3).
 - Organizers may change team members during the competition (§2.3). A gymnast who has routines can be renamed but not deleted.
+- Organizers can move a gymnast to another team of the same competition, for example during setup. Once a gymnast has routines, the gymnast's team and gender can no longer be changed.
 
 ### 4.2 Participation Rules
 
@@ -275,9 +334,10 @@ Apparatus of idle pairs are not in use in that rotation and have no state.
   - edit scores
   - delete routines
   - mark the apparatus as completed, also with 0 routines
+- An organizer may also mark an OPEN apparatus as completed in place of its judges panel
 
 #### COMPLETED
-- The judges panel has explicitly marked the apparatus as completed
+- The judges panel (or an organizer in its place) has explicitly marked the apparatus as completed
 - The judges panel may no longer enter, edit or delete scores on it
 
 ### 6.2 Re-opening Rules
@@ -313,11 +373,13 @@ The apparatus pair state is **derived** and has no independent transitions.
 SETUP → RUNNING → ARCHIVED
 ```
 
+- **Creating a competition** (organizer action)
+  - Allowed only when every other competition is ARCHIVED (§1); the new competition starts in SETUP
 - **SETUP**
-  - Organizers create teams, rotation groups, team members and judges panels, form judges panel pairs and assign them to apparatus pairs
+  - Organizers create teams, rotation groups and team members, and enter the judges of each judges panel; the system creates and assigns the judges panels and judges panel pairs (§2.2)
   - Teams can be added, moved between groups and deleted
 - **Starting the competition** (organizer action)
-  - Allowed only when every team is in a rotation group and every apparatus in use has a judges panel assigned, in line with the fairness invariant (§2.2)
+  - Allowed only when there is at least one team, every team is in a rotation group, and every judges panel has at least one judge
   - Causes `SETUP → RUNNING` and starts the first rotation (§7.5)
 - **RUNNING**
   - Teams, rotation groups, team-to-group assignments and panel assignments are locked; no teams can be added or deleted
@@ -407,6 +469,7 @@ For each **team** and **apparatus pair**:
 - Sort scores descending
 - Select the **best 2** scores
 - If fewer than 2 scores exist, sum what is available
+- Among equal scores, the higher E score is better, then the higher D score; if those are equal too, the routine entered first is selected. This only decides which routines are marked as counting; the sum is the same
 
 ### Step 3 – Subtotals
 - MenSubtotal = sum(best up to 2 men's scores)
@@ -446,7 +509,6 @@ Both views show published scores only.
 - Both views offer a selector for the published rotations
 - The default is the **latest published rotation**; it is also the latest rotation that can be selected
 - Both views show all published results **up to and including the selected rotation**
-- In the individual results, the routines of the selected rotation are highlighted
 
 **Before the first publication**
 - Both views show a notice that no results are published yet, with a link to the progress view (§9.3)
@@ -455,26 +517,51 @@ Both views show published scores only.
 - One section per team, headed by the team name, with one table per team
 - Teams are ordered by their rank in the team ranking
 - One row per gymnast
-- Six apparatus columns, in this order: Floor, Vault, Parallel Bars, Horizontal Bar, Uneven Bars, Balance Beam. Floor and Vault are each one column shared by women and men, which keeps the table compact; the cell belongs to the gymnast's own apparatus.
+- One column per apparatus pair, in the fixed pair order (§3.1)
+- The women come first, under a header row naming the women's apparatus of each pair; then a header row naming the men's apparatus, followed by the men. A team without women or without men has only the other section. Every cell belongs to the gymnast's own apparatus of that pair.
 - Each cell shows **D, E, neutral deductions and Total**; an empty cell means the gymnast did not perform on that apparatus
 - Scores that count towards the team result (the best 2 per apparatus) are visibly marked
-- Each team shows its subtotal per apparatus pair
+- Each team shows its subtotal per apparatus pair, below the column of that pair; "–" if the team has not performed on that pair yet, up to the selected rotation
 - Scores are shown with two decimals
 
+**Apparatus filter**
+- The individual results offer a filter for one apparatus pair; the default is all pairs
+- With a filter, each team table shows only that pair's column, with both the women's and the men's section
+- With a single pair shown (filter, or one pair at a time on phones), only gymnasts with a routine on that pair are listed; a team that has not performed on that pair up to the selected rotation shows one line instead of its table, naming the rotation in which it will
+
 **Team ranking**
-- Columns: rank, team, one subtotal per apparatus pair, and points (team total)
-- Sorted by points; equal points share a rank (no tie-breaks)
+- Columns: rank, team, one subtotal per apparatus pair ("–" as in the individual results), and points (team total)
+- Sorted by points; equal points share a rank (no tie-breaks for teams)
 - Points are shown with two decimals
 - No per-team progress column: progress is shown centrally (§9.3)
+
+**Phones**
+- Visitors mostly use phones. All public views fit the screen width without scrolling sideways; for example, the individual results may show one apparatus pair at a time there.
 
 ### 9.3 Competition Progress View
 
 A single public view of where the competition stands. It also serves as the schedule.
 
 - All rotations with their state (PENDING, ACTIVE, COMPLETED)
-- For each rotation, which rotation group is on which apparatus pair
+- For each rotation, which rotation group is on which apparatus pair, with the teams of that group
 - For the active rotation, which apparatus pairs are already completed
 - No scores are shown here; scores appear only through publication (§9.1)
+
+### 9.4 Competition Selector & Archive
+
+- The public views (§9.2, §9.3, §9.5) offer a selector for all competitions, labelled with name and date, when there is more than one competition
+- The default is the competition that is not archived, once it has started (RUNNING). While it is still in setup, or if there is none, the default is the most recent archived competition; if there is no archived one either, the competition in setup
+- Each competition has its own stable address, so that results can be linked
+- For an archived competition, the views show its final state; the rotation selector works as in §9.2
+- This replaces the current results archive (one page per year)
+
+### 9.5 Best per Apparatus
+
+- For each of the 8 apparatus, the gymnasts with the 3 best scores: place, name, team, D, E, neutral deductions and Total
+- Ordered by Total; among equal Totals the higher E score is better, then the higher D score (as in §8). Gymnasts who are still equal share a place; every gymnast whose place is 3 or better is listed, so a list can have more than 3 entries
+- Women's apparatus first, then men's, each in the fixed pair order (§3.1)
+- Organizers see it at any time, with all scores entered so far, including the active rotation's unpublished ones
+- The public sees it only once the competition is closed (ARCHIVED); before that, the public view says that it appears after the competition. It has no rotation selector
 
 ---
 
@@ -485,6 +572,7 @@ A single public view of where the competition stands. It also serves as the sche
 - Local buffering of score inputs
 - Automatic retry when connectivity is restored
 - A visible connection status, with a warning if the server has not been reached for about 10 seconds
+- Every refresh tells the server that the tablet is online and how many scores wait in its buffer. A tablet counts as disconnected when it has not refreshed for about 15 seconds; organizers see this (§2.3)
 
 ### Real-Time Updates
 - Live propagation to **judges and organizers** of:
@@ -506,10 +594,13 @@ A single public view of where the competition stands. It also serves as the sche
 - Individual judge attribution
 - Score history, versioning or data provenance (who changed what, when)
 - Generic, configurable gymnastics rules engine
-- Tie-break rules (shared ranks only)
+- Tie-break rules for teams (equal team totals share a rank); tie-breaks between gymnasts exist only as described in §8 and §9.5
 
-Possible future feature (not part of this specification):
+Possible future features (not part of this specification):
 - Team self-registration, where one representative of a team creates the team and registers its team members
+- Copying teams, team members or judges panels from an earlier competition
+- CSV import of team members (the file format is still to be specified)
+- Results export: results as CSV and a print view of the results
 
 ---
 
@@ -519,8 +610,8 @@ A complete competition must run through these steps without errors. This serves 
 It uses 2 rotation groups, so that idle apparatus pairs are covered.
 
 1. Create a competition with 2 rotation groups and several teams; the teams are distributed to the groups automatically, and the organizer moves one team manually
-2. Import team members by CSV and add one gymnast by hand
-3. Form 2 judges panel pairs and assign them: one covers Floor and Bars, the other Vault and Beam / Parallel Bars; assigning two apparatus pairs that are in use in the same rotation to one judges panel pair is rejected, and the route of each judges panel pair through the rotations is shown
+2. Enter the team members by hand
+3. The system has created 2 judges panel pairs with 4 logins: one covers Floor and Bars, the other Vault and Beam / Parallel Bars, and the route of each through the rotations is shown. Starting is rejected while a panel has no judge; the organizer enters the judges and prints the logins
 4. The organizer starts the competition; rotation 1 becomes ACTIVE, and adding a team is now rejected
 5. Judges see the teams and gymnasts of their group at the apparatus their judges panel pair covers in this rotation
 6. Judges enter 3 routines for one team on one apparatus; a 4th routine is rejected, and so are a second routine for the same gymnast on the same apparatus and an invalid value (for example E above 10)
@@ -528,12 +619,13 @@ It uses 2 rotation groups, so that idle apparatus pairs are covered.
 8. Judges mark their apparatus as completed, one of them with 0 routines; the organizer reopens one apparatus and it is completed again
 9. The organizer edits a score
 10. Before the rotation ends, the public views show none of its scores, while the progress view shows which apparatus pairs are completed
-11. The organizer ends rotation 1; its scores are published and shown by default, the counting scores are marked, the best 2 per apparatus count in the team ranking, and rotation 2 starts automatically; each judges panel pair has moved on to its other apparatus pair
+11. The organizer ends rotation 1; its scores are published and shown by default, the counting scores are marked, the best 2 per apparatus count in the team ranking, and rotation 2 starts automatically; the judges panel pairs follow their routes (with 2 groups, one moves from Floor to Bars, the other stays on Vault for the next group)
 12. A judge tries to enter or edit a score for rotation 1; this is rejected
 13. The organizer adds a routine to rotation 1 after it has ended; the public views show the correction with the next refresh
 14. The organizer adds a late substitute to a team's members; deleting a gymnast who has routines is rejected, renaming works
 15. Rotations 2 to 4 run the same way; the rotation selector shows the results up to the selected rotation and offers no rotation beyond the latest published one
-16. After rotation 4 is ended, the organizer closes the competition, and it becomes read-only
+16. After rotation 4 is ended, the organizer closes the competition, and it becomes read-only; the judges panel logins no longer grant access
+17. The organizer creates the next competition with a new date; creating it before the previous one was closed would have been rejected. While the new competition is in setup, the public views still default to the archived one and offer the new one in the competition selector
 
 ---
 

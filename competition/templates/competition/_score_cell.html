@@ -1,0 +1,31 @@
+{% comment %}One cell of the score sheet: a gymnast's routine on one apparatus (see scoresheet.Cell).
+Same layout as the public results: the total on top, D, E and ND below it.{% endcomment %}
+{% if not cell.visible %}
+<td class="cell filtered" id="{{ cell.id }}">{% if cell.routine %}<span class="muted">{{ cell.total }}</span>{% endif %}</td>
+{% elif cell.editable %}
+<td class="cell{% if cell.counting %} counting{% endif %}{% if cell.routine and not cell.published %} unpublished{% endif %}{% if cell.error %} dirty has-error{% endif %}"
+    id="{{ cell.id }}" data-has-routine="{{ cell.routine|yesno:'1,' }}">
+  <form class="score-cell" hx-post="{% url 'competition:save_cell' %}" hx-trigger="submit, save"
+        hx-target="closest td" hx-swap="outerHTML" autocomplete="off">
+    <input type="hidden" name="gymnast" value="{{ cell.gymnast.pk }}">
+    <input type="hidden" name="apparatus" value="{{ cell.apparatus.value }}">
+    <output class="total" title="Gesamt">{{ cell.total }}</output>
+    <span class="fields">
+      <label><span>D</span><input id="{{ cell.id }}-d" name="d" value="{{ cell.values.d }}" inputmode="decimal" data-original="{{ cell.saved.d }}"></label>
+      <label><span>E</span><input id="{{ cell.id }}-e" name="e" value="{{ cell.values.e }}" inputmode="decimal" data-original="{{ cell.saved.e }}"></label>
+      <label><span>ND</span><input id="{{ cell.id }}-nd" name="nd" value="{{ cell.values.nd }}" inputmode="decimal" data-original="{{ cell.saved.nd }}"></label>
+    </span>
+    {% if cell.error %}<p class="cell-error">{{ cell.error }}</p>{% endif %}
+  </form>
+  <span class="rotation-mark" title="Durchgang {{ cell.rotation }}">D{{ cell.rotation }}</span>
+</td>
+{% else %}
+<td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.routine and not cell.published %} unpublished{% endif %}" id="{{ cell.id }}">
+  {% if cell.routine %}
+    <strong class="total">{{ cell.total }}</strong>
+    <span class="parts"><span><i>D</i> {{ cell.values.d }}</span> <span><i>E</i> {{ cell.values.e }}</span> <span><i>ND</i> {{ cell.values.nd }}</span></span>
+  {% endif %}
+  {% if cell.error %}<p class="cell-error">{{ cell.error }}</p>{% endif %}
+  <span class="rotation-mark" title="Durchgang {{ cell.rotation }}">D{{ cell.rotation }}</span>
+</td>
+{% endif %}

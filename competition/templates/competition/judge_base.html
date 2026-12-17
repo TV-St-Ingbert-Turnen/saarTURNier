@@ -1,0 +1,23 @@
+{% load static %}<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Kampfgericht{% endblock %} – saarTURNier</title>
+  <link rel="stylesheet" href="{% static 'competition/app.css' %}">
+  <script src="{% static 'competition/theme.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body class="tablet-body" {% block body_attrs %}{% endblock %}>
+  {% block header %}{% endblock %}
+  <main class="tablet-main">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

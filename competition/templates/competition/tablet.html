@@ -1,0 +1,126 @@
+{% extends "competition/judge_base.html" %}
+{% load static %}
+
+{% block title %}{{ view.panel.label }}{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'competition/scores.js' %}" defer></script>
+  <script src="{% static 'competition/tablet.js' %}" defer></script>
+{% endblock %}
+
+{% block body_attrs %}data-queue-key="saarturnier-queue-{{ request.user.pk }}" data-submit-url="{% url 'competition:judge_submit' %}" data-csrf="{{ csrf_token }}" data-login-url="{% url 'competition:judge_login' %}"{% endblock %}
+
+{% block header %}
+<header class="topbar tablet-top">
+  <span class="brand-row"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier"><strong>{{ view.panel.label }}</strong></span>
+  <span id="connection" class="connection ok" role="status">Verbunden</span>
+  <form method="post" action="{% url 'competition:judge_logout' %}" class="inline">
+    {% csrf_token %}<button type="submit" class="link">Abmelden</button>
+  </form>
+</header>
+{% endblock %}
+
+{% block content %}
+{# Filled by tablet.js from the offline queue: scores not yet sent, and rejected ones. #}
+<section id="outbox" class="card outbox" hidden></section>
+
+{# Refreshed every 4 seconds (§10), but not while the entry dialog is open. #}
+<div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s [window.tabletIdle ? tabletIdle() : true]"
+     hx-vals='js:{unsent: window.saarTablet ? saarTablet.unsent() : ""}'
+     hx-select="#live" hx-swap="outerHTML"
+     data-rotation="{{ view.rotation|default:'' }}" data-apparatus="{{ view.apparatus.value|default:'' }}"
+     data-editable="{{ view.editable|yesno:'1,' }}" data-max="{{ view.max_routines }}">
+
+  {% if not view.rotation %}
+    <section class="card notice">
+      {% if view.competition.state == "SETUP" %}
+        <h1>Der Wettkampf hat noch nicht begonnen</h1>
+        <p>Sobald die Wettkampfleitung den Wettkampf startet, erscheinen hier die Mannschaften.</p>
+        {% include "competition/_next_step.html" %}
+      {% else %}
+        <h1>Alle Durchgänge sind beendet</h1>
+        <p>Vielen Dank! Für dieses Kampfgericht ist nichts mehr zu tun.</p>
+      {% endif %}
+    </section>
+  {% elif not view.apparatus %}
+    <section class="card notice">
+      <h1>Durchgang {{ view.rotation }}: Pause</h1>
+      <p>Ihr Kampfgericht hat in diesem Durchgang kein Gerät zu werten.</p>
+      {% include "competition/_next_step.html" %}
+    </section>
+  {% else %}
+    <div class="title-row">
+      <h1>{{ view.apparatus.label }} <small>Durchgang {{ view.rotation }} · Riege {{ view.group }}</small></h1>
+      <span class="badge apparatus-{{ view.state|lower }}">{% if view.editable %}offen{% else %}abgeschlossen{% endif %}</span>
+    </div>
+    {% if not view.editable %}
+      <p class="notice-line">Das Gerät ist abgeschlossen. Änderungen sind nur noch durch die Wettkampfleitung möglich.</p>
+      {% include "competition/_next_step.html" %}
+    {% endif %}
+
+    {% for team in view.teams %}
+      <section class="card team-card">
+        <div class="title-row">
+          <h2>{{ team.name }}</h2>
+          <span class="team-count">{{ team.count }} von {{ view.max_routines }}</span>
+        </div>
+        <div class="gymnasts">
+          {% for gymnast in team.gymnasts %}
+            <button type="button" class="gymnast{% if gymnast.total %} scored{% endif %}"
+                    data-gymnast="{{ gymnast.id }}" data-name="{{ gymnast.name }}" data-team="{{ team.name }}"
+                    data-routine="{{ gymnast.routine_id }}" data-d="{{ gymnast.d }}" data-e="{{ gymnast.e }}" data-nd="{{ gymnast.nd }}"
+                    {% if not view.editable or gymnast.blocked %}disabled{% endif %}>
+              <span class="name">{{ gymnast.name }}</span>
+              <span class="score">{% if gymnast.total %}{{ gymnast.total }}{% elif gymnast.blocked %}Limit erreicht{% else %}–{% endif %}</span>
+            </button>
+          {% empty %}
+            <p class="muted">Keine Turner/innen für dieses Gerät.</p>
+          {% endfor %}
+        </div>
+      </section>
+    {% empty %}
+      <p>In dieser Riege sind keine Mannschaften.</p>
+    {% endfor %}
+
+    {% if view.editable %}
+      <form method="post" action="{% url 'competition:judge_complete' %}" id="complete-form" class="complete"
+            data-label="{{ view.apparatus.label }}" data-routines="{{ view.routines }}">
+        {% csrf_token %}
+        <input type="hidden" name="apparatus" value="{{ view.apparatus.value }}">
+        <input type="hidden" name="rotation" value="{{ view.rotation }}">
+        <button type="submit" class="primary big">{{ view.apparatus.label }} abschließen</button>
+        <p class="muted">Erst abschließen, wenn alle Übungen gewertet sind. Danach kann nur noch die Wettkampfleitung ändern.</p>
+      </form>
+    {% endif %}
+  {% endif %}
+
+  <section class="route">
+    <h2>Ihr Weg</h2>
+    <ol>
+      {% for step in view.route %}
+        <li{% if step.current %} class="current"{% endif %}>Durchgang {{ step.rotation }}: {{ step.apparatus.label|default:"Pause" }}</li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
+
+<dialog id="entry" class="entry">
+  <form method="dialog" id="entry-form" autocomplete="off">
+    <h2 id="entry-name"></h2>
+    <p id="entry-team" class="muted"></p>
+    <div class="entry-fields">
+      <label>D<input name="d" inputmode="decimal" enterkeyhint="next"></label>
+      <label>E<input name="e" inputmode="decimal" enterkeyhint="next"></label>
+      <label>ND<input name="nd" inputmode="decimal" placeholder="0" enterkeyhint="done"></label>
+    </div>
+    <p class="entry-total">Gesamt <output id="entry-total">–</output></p>
+    <p id="entry-error" class="cell-error" role="alert"></p>
+    <div class="entry-buttons">
+      <button type="submit" value="save" class="primary big">Speichern</button>
+      <button type="button" id="entry-delete" class="danger">Übung löschen</button>
+      <button type="button" id="entry-cancel">Abbrechen</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

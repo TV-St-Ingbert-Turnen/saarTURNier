@@ -1,0 +1,4 @@
+# Runtime dependencies
+Django==6.1.4
+python-dotenv==1.2.4  # reads secrets and settings from .env
+segno==1.6.6  # QR codes on the judges panels' login slips; pure Python, no dependencies
