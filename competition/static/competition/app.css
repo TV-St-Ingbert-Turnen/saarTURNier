@@ -1,6 +1,6 @@
 /* saarTURNier: shared styles for all pages. Plain CSS, no build step.
    Palette: the orange of the saarTURNier logo is the primary colour; the admin uses the
-   same values (templates/admin/base_site.html). Light design only. */
+   same values (templates/admin/base_site.html). Dark mode follows the device's system setting. */
 
 :root {
   color-scheme: light;
@@ -22,6 +22,37 @@
   --idle-bg: #efece8;
   --error: #b42318;
   --error-bg: #fde8e7;
+  --button-bg: #fff;
+  --filtered-bg: #fafafa;
+  --input-bg: #fff;
+}
+
+/* Dark mode: the same roles, darker backgrounds and lighter accents; the logo orange stays. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #16181c;
+    --card: #1f2227;
+    --text: #e8e6e3;
+    --muted: #a8a39c;
+    --border: #3a3d43;
+    --primary: #f68a30;
+    --primary-text: #1e2229;
+    --primary-strong: #f9a65c;
+    --primary-light: #4a3220;
+    --header: #2a2d33;
+    --header-text: #fff;
+    --ok: #6fd39a;
+    --ok-bg: #173527;
+    --open: #8dbcf5;
+    --open-bg: #1b2d45;
+    --idle-bg: #2a2d33;
+    --error: #ff8f85;
+    --error-bg: #46201d;
+    --button-bg: #2a2d33;
+    --filtered-bg: #1a1c20;
+    --input-bg: #16181c;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -34,6 +65,7 @@ h3 { font-size: 1.05rem; margin: 0 0 0.3rem; }
 small, .muted, .meta, .hint { color: var(--muted); font-weight: normal; }
 .meta { margin: 0 0 0.4rem; font-size: 0.9rem; }
 a { color: var(--primary-strong); }
+input, select { background-color: var(--input-bg); color: var(--text); }
 :focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 2px; }
 
 .topbar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.5rem 1rem; background: var(--header); color: var(--header-text); }
@@ -49,7 +81,7 @@ a { color: var(--primary-strong); }
 .links { margin-top: 0; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
 
-button, .button { display: inline-block; font: inherit; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer; text-decoration: none; }
+button, .button { display: inline-block; font: inherit; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--border); background: var(--button-bg); color: var(--text); cursor: pointer; text-decoration: none; }
 button.primary, .button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600; }
 button.small { padding: 0.25rem 0.6rem; font-size: 0.9rem; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -92,7 +124,7 @@ table.sheet tr.section-head th.name { text-align: left; }
 table.sheet th.name { text-align: left; white-space: nowrap; }
 table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-align: center; }
 .cell { position: relative; min-width: 7.5rem; padding: 0.3rem 0.4rem 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
-.cell.filtered { background: #fafafa; }
+.cell.filtered { background: var(--filtered-bg); }
 .cell.unpublished { background: var(--open-bg); }
 /* Compact cell, public and organizer alike: the total on top, D, E and ND in one small line below. */
 .cell .total { display: block; font-size: 1.05rem; font-weight: 400; min-height: 1.4em; }
@@ -143,7 +175,7 @@ button.gymnast.pending .score { color: var(--open); font-weight: 700; }
 .tablet-status.ok::before { content: "●"; color: var(--ok); margin-right: 0.3rem; }
 .tablet-status.warn { color: var(--error); font-weight: 600; }
 .tablet-status.warn::before { content: "●"; margin-right: 0.3rem; }
-dialog.entry { border: none; border-radius: 10px; padding: 1.2rem; width: min(30rem, 94vw); }
+dialog.entry { background: var(--card); color: var(--text); border: none; border-radius: 10px; padding: 1.2rem; width: min(30rem, 94vw); }
 dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .entry-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .entry-fields label { font-weight: 700; }
