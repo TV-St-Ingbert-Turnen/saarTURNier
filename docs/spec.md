@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.16)
+# saarTURNier System – Specification (v1.17)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.17**
+  - Walkthrough step 11 describes how the judges panel pairs follow their routes: with 2 groups, one moves from Floor to Bars, the other stays on Vault for the next group (§12). Wording only.
 - **v1.16**
   - The individual results have one column per apparatus pair instead of six apparatus columns. Each team table lists the women first, under a header naming the women's apparatus, then the men under the men's apparatus; the footer shows the apparatus pair subtotals. The apparatus filter selects one apparatus pair (§9.2).
 - **v1.15**
@@ -578,7 +580,7 @@ It uses 2 rotation groups, so that idle apparatus pairs are covered.
 8. Judges mark their apparatus as completed, one of them with 0 routines; the organizer reopens one apparatus and it is completed again
 9. The organizer edits a score
 10. Before the rotation ends, the public views show none of its scores, while the progress view shows which apparatus pairs are completed
-11. The organizer ends rotation 1; its scores are published and shown by default, the counting scores are marked, the best 2 per apparatus count in the team ranking, and rotation 2 starts automatically; each judges panel pair has moved on to its other apparatus pair
+11. The organizer ends rotation 1; its scores are published and shown by default, the counting scores are marked, the best 2 per apparatus count in the team ranking, and rotation 2 starts automatically; the judges panel pairs follow their routes (with 2 groups, one moves from Floor to Bars, the other stays on Vault for the next group)
 12. A judge tries to enter or edit a score for rotation 1; this is rejected
 13. The organizer adds a routine to rotation 1 after it has ended; the public views show the correction with the next refresh
 14. The organizer adds a late substitute to a team's members; deleting a gymnast who has routines is rejected, renaming works
