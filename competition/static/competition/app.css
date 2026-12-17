@@ -217,3 +217,14 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
   .schedule-wide { display: none; }
   .schedule-narrow { display: block; }
 }
+
+/* Best per apparatus (§9.5): small tables in a grid, one per apparatus */
+.best-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem 1.25rem; margin-bottom: 1rem; }
+.best { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.8rem; }
+.best h3 { margin: 0 0 0.3rem; font-size: 1rem; }
+.best-table { width: 100%; border-collapse: collapse; }
+.best-table td { border-top: 1px solid var(--border); vertical-align: top; padding: 0.3rem 0.4rem; }
+.best-table .place { width: 1.6rem; font-weight: 700; }
+.best-table .who small { display: block; }
+.best-table .cell { min-width: 0; width: 5.5rem; padding-right: 0; }
+.best-table .place { padding-left: 0; }

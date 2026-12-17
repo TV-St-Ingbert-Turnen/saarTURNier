@@ -10,9 +10,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from competition import rules
+from competition import results, rules
 from competition.models import Competition, Gymnast, Routine, Team
-from competition.rules import APPARATUS_PAIRS, GENDER_LABELS, GENDER_ORDER, PAIR_NUMBERS, Apparatus, ScoredRoutine
+from competition.rules import APPARATUS_PAIRS, GENDER_LABELS, GENDER_ORDER, PAIR_NUMBERS, Apparatus
 
 
 @dataclass
@@ -91,9 +91,7 @@ def make_cell(
 
 
 def counting_ids(routines: list[Routine]) -> set:
-    return rules.counting_routines(
-        ScoredRoutine(r.pk, r.gymnast.team_id, Apparatus(r.apparatus), r.total) for r in routines
-    )
+    return rules.counting_routines(results.scored(routines))
 
 
 def team_sheets(

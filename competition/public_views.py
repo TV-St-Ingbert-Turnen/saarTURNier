@@ -1,4 +1,4 @@
-"""Public views for visitors, no login (spec §2.1, §9.2–9.4).
+"""Public views for visitors, no login (spec §2.1, §9.2–9.5).
 
 Each competition has its own address (/wettkampf/<id>/...). The pages refresh every
 10 seconds through htmx polling. Responses carry an ETag built from the published data,
@@ -20,7 +20,12 @@ from competition.rules import APPARATUS_PAIRS, PAIR_NUMBERS, CompetitionState, R
 from competition.views import ROTATION_STATE_LABELS
 
 # ?ansicht= values of the competition selector -> URL names
-PAGES = {"rangliste": "public_ranking", "einzel": "public_individual", "ablauf": "public_progress"}
+PAGES = {
+    "rangliste": "public_ranking",
+    "einzel": "public_individual",
+    "ablauf": "public_progress",
+    "geraetebeste": "public_best",
+}
 
 
 def default_competition() -> Competition | None:
@@ -107,6 +112,17 @@ def individual(request: HttpRequest, pk: int) -> HttpResponse:
     )
     etag = published.fingerprint("einzel", context["rotation"], column_value, _competitions_key())
     return _respond(request, "competition/public_individual.html", context, etag)
+
+
+def best(request: HttpRequest, pk: int) -> HttpResponse:
+    """The best per apparatus (§9.5); public only once the competition is closed."""
+    competition = get_object_or_404(Competition, pk=pk)
+    published = results.load_published(competition)
+    context = _context(request, competition, "geraetebeste", published.latest_rotation)
+    if context["archived"]:
+        context["best"] = results.best_per_apparatus(published)
+    etag = published.fingerprint("geraetebeste", context["archived"], _competitions_key())
+    return _respond(request, "competition/public_best.html", context, etag)
 
 
 @dataclass

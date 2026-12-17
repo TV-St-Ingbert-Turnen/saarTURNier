@@ -602,6 +602,13 @@ class ScoredRoutine:
     team: Hashable
     apparatus: Apparatus
     total: int
+    execution: int = 0
+    difficulty: int = 0
+
+    @property
+    def rank_key(self) -> tuple[int, int, int]:
+        """Higher is better: the Total, then the E score, then the D score (§8, §9.5)."""
+        return (self.total, self.execution, self.difficulty)
 
 
 @dataclass(frozen=True)
@@ -628,14 +635,15 @@ def published_routines(
 def counting_routines(routines: Iterable[ScoredRoutine]) -> set[Hashable]:
     """The routines that count: the best 2 per team and apparatus (§8).
 
-    Among equal totals, earlier routines in the input win; this does not change any sum.
+    Among equal totals the higher E score wins, then the higher D score; if those are equal
+    too, the routine earlier in the input (entered first) wins. This does not change any sum.
     """
     by_team_apparatus: dict[tuple[Hashable, Apparatus], list[ScoredRoutine]] = defaultdict(list)
     for routine in routines:
         by_team_apparatus[(routine.team, routine.apparatus)].append(routine)
     counting: set[Hashable] = set()
     for group in by_team_apparatus.values():
-        best = sorted(group, key=lambda r: -r.total)[:COUNTING_ROUTINES_PER_APPARATUS]
+        best = sorted(group, key=lambda r: r.rank_key, reverse=True)[:COUNTING_ROUTINES_PER_APPARATUS]
         counting.update(r.routine for r in best)
     return counting
 
@@ -661,4 +669,40 @@ def standings(teams: Sequence[Hashable], routines: Iterable[ScoredRoutine]) -> l
         total = sum(pair_totals[team].values())
         rank = result[-1].rank if result and result[-1].total == total else position
         result.append(TeamStanding(team, rank, total, pair_totals[team]))
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Best per apparatus (§9.5)
+# ---------------------------------------------------------------------------
+
+BEST_PLACES = 3
+
+
+@dataclass(frozen=True)
+class Placing:
+    place: int
+    routine: ScoredRoutine
+
+
+def best_per_apparatus(routines: Iterable[ScoredRoutine]) -> dict[Apparatus, list[Placing]]:
+    """For each of the 8 apparatus (women's first, in pair order), every routine placed 3rd or
+    better. Ordered by Total, then E, then D; routines equal in all three share a place, so a
+    list can be longer than 3. Apparatus without routines get an empty list."""
+    by_apparatus: dict[Apparatus, list[ScoredRoutine]] = defaultdict(list)
+    for routine in routines:
+        by_apparatus[routine.apparatus].append(routine)
+    result: dict[Apparatus, list[Placing]] = {}
+    for apparatus in Apparatus:
+        placings: list[Placing] = []
+        ordered = sorted(by_apparatus[apparatus], key=lambda r: r.rank_key, reverse=True)
+        for position, routine in enumerate(ordered, start=1):
+            if placings and placings[-1].routine.rank_key == routine.rank_key:
+                place = placings[-1].place
+            else:
+                place = position
+            if place > BEST_PLACES:
+                break
+            placings.append(Placing(place, routine))
+        result[apparatus] = placings
     return result

@@ -275,3 +275,50 @@ def test_archived_competitions_stay_viewable(client, running_competition, teams)
 def test_pages_show_the_logo(client, running_competition):
     for url in (_url("public_ranking", running_competition), reverse("competition:judge_login")):
         assert "competition/logo.svg" in client.get(url).content.decode()
+
+
+# --- Best per apparatus (§9.5) ------------------------------------------------------
+
+
+def test_best_per_apparatus_is_public_only_after_the_competition(client, running_competition, teams):
+    tv_a, tv_b = teams
+    _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, 8000, name="Anna")  # 11.00
+    competition = _end_rotation(running_competition)
+
+    response = client.get(_url("public_best", competition))
+    content = response.content.decode()
+    assert "erscheinen nach dem Ende des Wettkampfs" in content
+    assert "Anna" not in content and "best" not in response.context
+    # No link to it while the competition runs
+    assert _url("public_best", competition) not in client.get(_url("public_ranking", competition)).content.decode()
+
+    for _ in range(3):
+        competition = _end_rotation(competition)
+    competition = services.close_competition(competition)
+    response = client.get(_url("public_best", competition))
+    best = {item.apparatus: item.entries for item in response.context["best"]}
+    assert [(e.place, e.routine.gymnast.name, e.team.name) for e in best[Apparatus.FLOOR_WOMEN]] == [(1, "Anna", "TV A")]
+    assert best[Apparatus.FLOOR_MEN] == []
+    content = response.content.decode()
+    assert "11.00" in content
+    assert _url("public_best", competition) in client.get(_url("public_ranking", competition)).content.decode()
+
+
+def test_best_per_apparatus_ties_break_by_e_then_d(client, running_competition, teams):
+    tv_a, tv_b = teams
+    # 12.00 each: E 8.50 beats E 8.00; then 11.00 vs. 11.00 with equal E and D share 3rd place
+    services.save_routine(routine_id=uuid.uuid4(), gymnast=make_gymnast(tv_a, Gender.WOMEN, "Low E"),
+                          apparatus=Apparatus.FLOOR_WOMEN, difficulty=4000, execution=8000, neutral=0)
+    services.save_routine(routine_id=uuid.uuid4(), gymnast=make_gymnast(tv_a, Gender.WOMEN, "High E"),
+                          apparatus=Apparatus.FLOOR_WOMEN, difficulty=3500, execution=8500, neutral=0)
+    for team, name in ((tv_a, "Tie 1"), (tv_b, "Tie 2")):  # at most 3 routines per team and apparatus
+        services.save_routine(routine_id=uuid.uuid4(), gymnast=make_gymnast(team, Gender.WOMEN, name),
+                              apparatus=Apparatus.FLOOR_WOMEN, difficulty=3000, execution=8000, neutral=0)
+    competition = running_competition
+    for _ in range(4):
+        competition = _end_rotation(competition)
+    competition = services.close_competition(competition)
+    best = {item.apparatus: item.entries for item in client.get(_url("public_best", competition)).context["best"]}
+    assert [(e.place, e.routine.gymnast.name) for e in best[Apparatus.FLOOR_WOMEN]] == [
+        (1, "High E"), (2, "Low E"), (3, "Tie 1"), (3, "Tie 2"),
+    ]

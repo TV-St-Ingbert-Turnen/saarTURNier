@@ -43,7 +43,7 @@ def messages_of(response) -> list[str]:
 # --- Access ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("name", ["control", "ranking", "scores"])
+@pytest.mark.parametrize("name", ["control", "ranking", "scores", "best"])
 def test_visitors_are_sent_to_the_login(client, name):
     response = client.get(reverse(f"competition:{name}"))
     assert response.status_code == 302
@@ -481,3 +481,20 @@ def test_hints_do_not_block_the_start(organizer, ready_competition):
     content = organizer.get(reverse("competition:control")).content.decode()
     assert "Hinweise (verhindern den Start nicht)" in content  # TV A and TV B have no members yet
     assert f'action="{reverse("competition:start")}"' in content
+
+
+# --- Best per apparatus (§9.5) ------------------------------------------------------
+
+
+def test_best_per_apparatus_includes_unpublished_scores(organizer, running_competition):
+    team = running_competition.teams.get(name="TV A")  # group 1: Floor in rotation 1
+    gymnast = make_gymnast(team, Gender.WOMEN, "Anna")
+    services.save_routine(routine_id=uuid.uuid4(), gymnast=gymnast, apparatus=Apparatus.FLOOR_WOMEN,
+                          difficulty=3000, execution=8000, neutral=0)
+    response = organizer.get(reverse("competition:best"))
+    best = {item.apparatus: item.entries for item in response.context["best"]}
+    assert [(e.place, e.routine.gymnast.name) for e in best[Apparatus.FLOOR_WOMEN]] == [(1, "Anna")]
+    content = response.content.decode()
+    assert "noch nicht veröffentlicht" in content
+    assert "11.00" in content
+    assert reverse("competition:best") in organizer.get(reverse("competition:control")).content.decode()

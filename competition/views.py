@@ -301,6 +301,23 @@ def ranking(request: HttpRequest) -> HttpResponse:
 
 
 @organizer_required
+def best(request: HttpRequest) -> HttpResponse:
+    """The best per apparatus (§9.5) with all scores entered so far, including unpublished ones."""
+    competition = _control_competition()
+    context: dict = {"competition": competition}
+    if competition is not None:
+        entered = results.load_entered(competition)
+        published = competition.status.latest_published_rotation
+        context.update(
+            best=results.best_per_apparatus(entered) if entered.latest_rotation else [],
+            latest_rotation=entered.latest_rotation,
+            includes_unpublished=entered.latest_rotation > published,
+            published_rotation=published,
+        )
+    return render(request, "competition/organizer_best.html", context)
+
+
+@organizer_required
 def scores(request: HttpRequest) -> HttpResponse:
     """All scores of the competition, one table per team like the results (§9.2), editable
     while the competition runs; filterable by rotation and apparatus pair (§2.3)."""

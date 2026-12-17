@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.21)
+# saarTURNier System – Specification (v1.22)
 
 ## Purpose
 
@@ -10,6 +10,10 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.22**
+  - Among equal scores on an apparatus, the higher E score, then the higher D score decides which routines count; if those are equal too, the routine entered first counts. The sums do not change (§8).
+  - New view "best per apparatus": the top 3 gymnasts of each apparatus, with the same tie-break; places that remain equal are shared. Organizers see it at any time with all entered scores; the public sees it once the competition is closed (§2.3, §9.5).
+  - Equal team totals still share a rank (§9.2, §11).
 - **v1.21**
   - Each login slip carries a QR code that logs its tablet in with one tap; a new password invalidates it (§2.2).
   - The judges panel view names the panel's next assignment, and the completion question states how many routines were entered (§2.2).
@@ -190,6 +194,7 @@ This leads to the assignment rules:
 - Change team members while the competition is running (for example add a late substitute or fix a name). Only organizers can do this. A gymnast who has routines can be renamed but not deleted.
 - See an overview of all scores, filterable by rotation and apparatus; organizers add, edit and delete routines there
 - See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
+- See the best per apparatus (§9.5) at any time, with all scores entered so far, including unpublished ones
 - See for each open apparatus whether its judges panel's tablet is connected and how many scores it has not sent yet (§10)
 
 ---
@@ -462,6 +467,7 @@ For each **team** and **apparatus pair**:
 - Sort scores descending
 - Select the **best 2** scores
 - If fewer than 2 scores exist, sum what is available
+- Among equal scores, the higher E score is better, then the higher D score; if those are equal too, the routine entered first is selected. This only decides which routines are marked as counting; the sum is the same
 
 ### Step 3 – Subtotals
 - MenSubtotal = sum(best up to 2 men's scores)
@@ -523,7 +529,7 @@ Both views show published scores only.
 
 **Team ranking**
 - Columns: rank, team, one subtotal per apparatus pair ("–" as in the individual results), and points (team total)
-- Sorted by points; equal points share a rank (no tie-breaks)
+- Sorted by points; equal points share a rank (no tie-breaks for teams)
 - Points are shown with two decimals
 - No per-team progress column: progress is shown centrally (§9.3)
 
@@ -541,11 +547,19 @@ A single public view of where the competition stands. It also serves as the sche
 
 ### 9.4 Competition Selector & Archive
 
-- The public views (§9.2, §9.3) offer a selector for all competitions, labelled with name and date, when there is more than one competition
+- The public views (§9.2, §9.3, §9.5) offer a selector for all competitions, labelled with name and date, when there is more than one competition
 - The default is the competition that is not archived; if there is none, the most recent archived competition
 - Each competition has its own stable address, so that results can be linked
 - For an archived competition, the views show its final state; the rotation selector works as in §9.2
 - This replaces the current results archive (one page per year)
+
+### 9.5 Best per Apparatus
+
+- For each of the 8 apparatus, the gymnasts with the 3 best scores: place, name, team, D, E, neutral deductions and Total
+- Ordered by Total; among equal Totals the higher E score is better, then the higher D score (as in §8). Gymnasts who are still equal share a place; every gymnast whose place is 3 or better is listed, so a list can have more than 3 entries
+- Women's apparatus first, then men's, each in the fixed pair order (§3.1)
+- Organizers see it at any time, with all scores entered so far, including the active rotation's unpublished ones
+- The public sees it only once the competition is closed (ARCHIVED); before that, the public view says that it appears after the competition. It has no rotation selector
 
 ---
 
@@ -578,7 +592,7 @@ A single public view of where the competition stands. It also serves as the sche
 - Individual judge attribution
 - Score history, versioning or data provenance (who changed what, when)
 - Generic, configurable gymnastics rules engine
-- Tie-break rules (shared ranks only)
+- Tie-break rules for teams (equal team totals share a rank); tie-breaks between gymnasts exist only as described in §8 and §9.5
 
 Possible future features (not part of this specification):
 - Team self-registration, where one representative of a team creates the team and registers its team members

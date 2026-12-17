@@ -11,6 +11,7 @@ urlpatterns = [
     path("wettkampf/<int:pk>/", public_views.ranking, name="public_ranking"),
     path("wettkampf/<int:pk>/einzel/", public_views.individual, name="public_individual"),
     path("wettkampf/<int:pk>/ablauf/", public_views.progress, name="public_progress"),
+    path("wettkampf/<int:pk>/geraetebeste/", public_views.best, name="public_best"),
     # Organizer control
     path("steuerung/", views.control, name="control"),
     path("steuerung/starten/", views.start, name="start"),
@@ -21,6 +22,7 @@ urlpatterns = [
     path("steuerung/mannschaftswertung/", views.ranking, name="ranking"),
     path("steuerung/einzelergebnisse/", views.scores, name="scores"),
     path("steuerung/einzelergebnisse/zelle/", views.save_cell, name="save_cell"),
+    path("steuerung/geraetebeste/", views.best, name="best"),
     # Judges panel tablet
     path("kampfgericht/", judge_views.tablet_page, name="tablet"),
     path("kampfgericht/anmelden/", judge_views.JudgeLoginView.as_view(), name="judge_login"),

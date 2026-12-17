@@ -1,0 +1,11 @@
+{% extends "competition/public_base.html" %}
+{% block title %}Gerätebeste{% endblock %}
+
+{% block content %}
+<h2>Gerätebeste</h2>
+{% if not archived %}
+  <p>Die Gerätebesten erscheinen nach dem Ende des Wettkampfs.</p>
+{% else %}
+  {% include "competition/_best_per_apparatus.html" %}
+{% endif %}
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Public results (spec §9.2): the team ranking and the individual results.
+"""Results (spec §9.2, §9.5): the team ranking, the individual results and the best per apparatus.
 
 Only published routines are loaded: those of rotations that have ended (§9.1).
 The rotation selector narrows them further to rotations 1 .. the selected one;
@@ -78,8 +78,13 @@ def load_up_to(competition: Competition, latest: int) -> Published:
     return Published(competition, teams, routines, rotation_of, latest)
 
 
-def _scored(routines: list[Routine]) -> list[ScoredRoutine]:
-    return [ScoredRoutine(r.pk, r.gymnast.team_id, Apparatus(r.apparatus), r.total) for r in routines]
+def scored(routines: list[Routine]) -> list[ScoredRoutine]:
+    """The routines as `rules.py` sees them. Keep them in entry order: among scores equal in
+    Total, E and D, the routine entered first counts (§8)."""
+    return [
+        ScoredRoutine(r.pk, r.gymnast.team_id, Apparatus(r.apparatus), r.total, r.execution, r.difficulty)
+        for r in routines
+    ]
 
 
 def selected_rotation(value: str, latest: int) -> tuple[int, str]:
@@ -119,7 +124,7 @@ class RankingRow:
 
 def ranking(published: Published, rotation: int) -> list[RankingRow]:
     teams = {team.pk: team for team in published.teams}
-    standings = rules.standings(list(teams), _scored(published.up_to(rotation)))
+    standings = rules.standings(list(teams), scored(published.up_to(rotation)))
     return [
         RankingRow(
             rank=standing.rank,
@@ -223,13 +228,13 @@ def individual_results(published: Published, rotation: int, pairs: list[int]) ->
     the apparatus filter is used); the women's section comes first, then the men's. With a
     single pair, only gymnasts with a routine on it are listed (§9.2)."""
     routines = published.up_to(rotation)
-    scored = _scored(routines)
-    counting = rules.counting_routines(scored)
+    scored_routines = scored(routines)
+    counting = rules.counting_routines(scored_routines)
     by_cell = {(r.gymnast_id, r.apparatus): r for r in routines}
     teams = {team.pk: team for team in published.teams}
 
     results = []
-    for standing in rules.standings(list(teams), scored):
+    for standing in rules.standings(list(teams), scored_routines):
         team = teams[standing.team]
         sections = []
         for gender in GENDER_ORDER:
@@ -266,3 +271,39 @@ def individual_results(published: Published, rotation: int, pairs: list[int]) ->
             )
         )
     return results
+
+
+# --- Best per apparatus -----------------------------------------------------------
+
+
+@dataclass
+class BestEntry:
+    place: int
+    routine: Routine
+    team: Team
+
+    @property
+    def cell(self) -> ResultCell:
+        return ResultCell(Apparatus(self.routine.apparatus), self.routine)
+
+
+@dataclass
+class BestApparatus:
+    apparatus: Apparatus
+    entries: list[BestEntry]
+
+
+def best_per_apparatus(published: Published) -> list[BestApparatus]:
+    """The top 3 of each apparatus over all loaded routines (§9.5), women's apparatus first."""
+    routines = {r.pk: r for r in published.routines}
+    teams = {team.pk: team for team in published.teams}
+    return [
+        BestApparatus(
+            apparatus,
+            [
+                BestEntry(p.place, routines[p.routine.routine], teams[p.routine.team])
+                for p in placings
+            ],
+        )
+        for apparatus, placings in rules.best_per_apparatus(scored(published.routines)).items()
+    ]
