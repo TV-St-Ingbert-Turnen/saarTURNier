@@ -38,7 +38,7 @@ Scoring system for a team gymnastics competition. Judges panels enter scores on 
 - **`docs/spec.md` is the only binding specification.** Domain rules, state models, roles, aggregation and the required results views all come from it. Its version and changelog are at the top of the file; git holds the history.
 - Earlier spec drafts and the old implementation plan are superseded. They live only in git history; don't revive them.
 - If the code and the spec disagree, the spec wins. If the spec is ambiguous, ask. Don't guess. When a decision changes the spec, update `docs/spec.md` and its changelog.
-- Section 12 of the spec is the end-to-end acceptance test. Keep it passing.
+- Section 12 of the spec is the end-to-end acceptance test (`competition/tests/test_walkthrough.py`). Keep it passing.
 
 ## Design principles
 
