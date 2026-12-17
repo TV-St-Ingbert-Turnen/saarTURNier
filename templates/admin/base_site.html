@@ -98,4 +98,4 @@
 </style>
 {% endblock %}
 
-{% block userlinks %}<a href="{% url 'competition:control' %}">Wettkampfsteuerung</a> / {{ block.super }}{% endblock %}
+{% block userlinks %}<a href="{% url 'competition:control' %}">Wettkampfsteuerung</a> / <a href="{% url 'competition:public_index' %}">Öffentliche Ansicht</a> / {{ block.super }}{% endblock %}

@@ -343,6 +343,7 @@ def test_moving_a_team_member_on_the_team_page(organizer_client, ready_competiti
 def test_admin_uses_the_saarturnier_look_without_groups(organizer_client):
     content = organizer_client.get(reverse("admin:index")).content.decode()
     assert "competition/logo.svg" in content
+    assert reverse("competition:control") in content and f'href="{reverse("competition:public_index")}"' in content
     # Django's dark mode and theme switch, with the saarTURNier palette in both themes
     assert "dark_mode.css" in content and "theme-toggle" in content
     assert 'html[data-theme="dark"]' in content and "--link-fg: #f9a65c" in content
