@@ -291,7 +291,6 @@ def test_competition_walkthrough():
     assert {name: cell.counting for name, cell in women.items() if cell.routine} == {
         "Anna A": True, "Berta A": True, "Dora A": False
     }
-    assert all(cell.current for cell in women.values() if cell.routine)
     competition = Competition.objects.get()
     assert competition.status.active_rotation == 2
     # Panel pair 1 moves from Floor to Bars; panel pair 2 stays on Vault, where group 1 arrives.

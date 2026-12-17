@@ -141,7 +141,6 @@ class ResultCell:
     apparatus: Apparatus
     routine: Routine | None = None
     counting: bool = False
-    current: bool = False  # performed in the selected rotation (highlighted, §9.2)
 
     def _score(self, name: str) -> str:
         return rules.format_score(getattr(self.routine, name)) if self.routine else ""
@@ -212,7 +211,6 @@ def individual_results(published: Published, rotation: int, pairs: list[int]) ->
                             apparatus=item,
                             routine=routine,
                             counting=routine is not None and routine.pk in counting,
-                            current=routine is not None and published.rotation_of[routine.pk] == rotation,
                         )
                     )
                 rows.append(ResultRow(gymnast, cells))

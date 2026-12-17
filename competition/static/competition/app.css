@@ -99,7 +99,6 @@ table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-al
 .cell .parts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 0.5rem; font-size: 0.78rem; color: var(--muted); }
 .cell .parts i { font-style: normal; font-size: 0.7rem; margin-right: 0.15rem; }
 .cell.counting .total { font-weight: 700; }
-.cell.counting { box-shadow: inset 3px 0 0 var(--ok); }
 .rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
 .score-cell { margin: 0; }
 .score-cell .fields { display: flex; justify-content: flex-end; gap: 0.25rem; }
@@ -151,8 +150,6 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 /* Public views */
 .filters form { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; }
 .ranking td.num, .ranking th.num { white-space: nowrap; }
-.cell.current { background: var(--open-bg); }
-.current-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
 .public table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
 .public table.sheet tr.section-head th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
 .public .cell { min-width: 7rem; }
@@ -164,6 +161,16 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .rotation-card dt { font-weight: 600; }
 .rotation-card dd { margin: 0; }
 .rotation-card.rotation-active { border-color: var(--open); }
+
+/* The same column widths in every team table; on wider screens also equal pair columns in the ranking */
+.public table.sheet { table-layout: fixed; width: 100%; }
+.public table.sheet th.name { width: 14rem; }
+@media (min-width: 601px) {
+  table.ranking { table-layout: fixed; width: 100%; }
+  table.ranking th:first-child { width: 4.5rem; }
+  table.ranking th:nth-child(2) { width: 16rem; }
+  table.ranking th:last-child { width: 7rem; }
+}
 
 /* Shown on phones only (below) */
 .pair-line, .pair-tabs, .schedule-narrow { display: none; }
@@ -187,7 +194,7 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
   }
   body[data-pair="1"] .sheet.all-pairs .pc:not(.p1), body[data-pair="2"] .sheet.all-pairs .pc:not(.p2),
   body[data-pair="3"] .sheet.all-pairs .pc:not(.p3), body[data-pair="4"] .sheet.all-pairs .pc:not(.p4) { display: none; }
-  .public table.sheet th.name { white-space: normal; }
+  .public table.sheet th.name { white-space: normal; width: 55%; }
   .public .cell { min-width: 0; }
   /* Progress: one block per rotation */
   .schedule-wide { display: none; }

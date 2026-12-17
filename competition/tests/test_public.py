@@ -108,13 +108,12 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     assert [r.team.name for r in results] == ["TV A", "TV B"]  # by rank
     floor = {row.gymnast.name: row.cells[0] for row in results[0].sections[0].rows}
     assert {name: cell.counting for name, cell in floor.items()} == {"Anna": True, "Berta": True, "Clara": False}
-    assert all(cell.current for cell in floor.values())
     assert (floor["Anna"].d, floor["Anna"].e, floor["Anna"].nd, floor["Anna"].total) == ("3.00", "8.00", "0.00", "11.00")
     assert results[0].column_totals == [(1, "21.00"), (2, "–"), (3, "–"), (4, "–")]
     content = response.content.decode()
-    assert 'class="cell readonly pc p1 counting current"' in content
+    assert 'class="cell readonly pc p1 counting"' in content
     assert '<nav class="pair-tabs"' in content
-    assert 'class="cell readonly pc p1 current"' in content
+    assert 'class="cell readonly pc p1"' in content
     assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
 
 
@@ -168,8 +167,8 @@ def test_rotation_selector_shows_results_up_to_the_selected_rotation(client, run
 
     response = client.get(_url("public_ranking", competition, durchgang=1))
     assert response.context["rows"][0].total == "11.00"
-    cells = client.get(_url("public_individual", competition, durchgang=2)).context["teams"][0].sections[0].rows[0].cells
-    assert [cell.current for cell in cells[:2]] == [False, True]
+    cells = client.get(_url("public_individual", competition, durchgang=1)).context["teams"][0].sections[0].rows[0].cells
+    assert [cell.total for cell in cells[:2]] == ["11.00", ""]  # rotation 2 not shown yet
 
     # Nothing beyond the latest published rotation
     assert client.get(_url("public_ranking", competition, durchgang=3)).context["rotation"] == 2

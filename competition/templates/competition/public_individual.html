@@ -22,11 +22,7 @@
   <nav class="team-index">
     {% for result in teams %}<a href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
   </nav>
-  <p class="legend">
-    <strong>Gesamt</strong>, darunter D, E und ND.
-    <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät).
-    <span class="current-sample">Hinterlegt</span>: in Durchgang {{ rotation }} geturnt.
-  </p>
+  <p class="legend"><strong>Gesamt</strong>, darunter D, E und ND · <strong>fett</strong> = in der Wertung</p>
   {% if columns > 1 %}
     {# Phones show one apparatus pair at a time (public.js); wider screens show all columns. #}
     <nav class="pair-tabs" aria-label="Gerätepaar">
@@ -51,7 +47,7 @@
                 <tr>
                   <th class="name">{{ row.gymnast.name }}</th>
                   {% for cell in row.cells %}
-                    <td class="cell readonly pc p{{ cell.apparatus.pair }}{% if cell.counting %} counting{% endif %}{% if cell.current %} current{% endif %}">
+                    <td class="cell readonly pc p{{ cell.apparatus.pair }}{% if cell.counting %} counting{% endif %}">
                       {% if cell.routine %}
                         <strong class="total">{{ cell.total }}</strong>
                         <span class="parts"><span><i>D</i> {{ cell.d }}</span> <span><i>E</i> {{ cell.e }}</span> <span><i>ND</i> {{ cell.nd }}</span></span>

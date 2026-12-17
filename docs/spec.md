@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.18)
+# saarTURNier System – Specification (v1.19)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.19**
+  - The individual results no longer highlight the routines of the selected rotation; only the counting scores are marked (§9.2).
 - **v1.18**
   - A team's subtotal for an apparatus pair it has not performed on yet, up to the selected rotation, is shown as "–" instead of 0.00 (§9.2).
   - The progress view names the teams of each rotation group (§9.3).
@@ -487,7 +489,6 @@ Both views show published scores only.
 - Both views offer a selector for the published rotations
 - The default is the **latest published rotation**; it is also the latest rotation that can be selected
 - Both views show all published results **up to and including the selected rotation**
-- In the individual results, the routines of the selected rotation are highlighted
 
 **Before the first publication**
 - Both views show a notice that no results are published yet, with a link to the progress view (§9.3)
