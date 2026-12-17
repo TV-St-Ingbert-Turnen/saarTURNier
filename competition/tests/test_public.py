@@ -258,8 +258,11 @@ def test_archived_competitions_stay_viewable(client, running_competition, teams)
     # With only archived competitions, the start page opens the most recent one
     assert client.get(reverse("competition:public_index")).url == _url("public_ranking", old)
 
+    # A new competition in setup does not replace the last results on the start page ...
     new = make_competition(name="saarTURNier 2028", date=datetime.date(2028, 3, 12))
-    assert client.get(reverse("competition:public_index")).url == _url("public_ranking", new)
+    assert client.get(reverse("competition:public_index")).url == _url("public_ranking", old)
+    # ... but its own address works, and it is in the competition selector
+    assert client.get(_url("public_ranking", new)).status_code == 200
 
     response = client.get(_url("public_ranking", old))
     assert response.context["rows"][0].total == "11.00"
@@ -322,3 +325,15 @@ def test_best_per_apparatus_ties_break_by_e_then_d(client, running_competition, 
     assert [(e.place, e.routine.gymnast.name) for e in best[Apparatus.FLOOR_WOMEN]] == [
         (1, "High E"), (2, "Low E"), (3, "Tie 1"), (3, "Tie 2"),
     ]
+
+
+def test_start_page_switches_to_the_new_competition_when_it_starts(client, ready_competition):
+    old = make_competition(name="Vorjahr", date=datetime.date(2020, 3, 14), state=CompetitionState.ARCHIVED)
+    start_page = reverse("competition:public_index")
+    assert client.get(start_page).url == _url("public_ranking", old)  # new one still in setup
+    services.start_competition(ready_competition)
+    assert client.get(start_page).url == _url("public_ranking", ready_competition)
+
+
+def test_start_page_opens_a_first_competition_in_setup(client, ready_competition):
+    assert client.get(reverse("competition:public_index")).url == _url("public_ranking", ready_competition)

@@ -385,14 +385,14 @@ def test_competition_walkthrough():
     )
     assert "abgeschlossenen Wettkampf" in response.content.decode()
 
-    # 17. The next competition gets a new date; the public views default to it and still offer
-    #     the archived one in the competition selector.
+    # 17. The next competition gets a new date; while it is in setup, the public views still
+    #     default to the archived one and offer the new one in the competition selector.
     response = admin.post(url, data)
     assert response.status_code == 302, response.content.decode()
     following = Competition.objects.get(name="saarTURNier 2028")
     assert following.teams.count() == 0 and following.judges_panels.count() == 4
     response = visitor.client.get(reverse("competition:public_index"))
-    assert response["Location"] == reverse("competition:public_ranking", args=[following.pk])
+    assert response["Location"] == reverse("competition:public_ranking", args=[competition.pk])
     response = visitor.get("public_ranking", following)
     assert {c.pk for c in response.context["competitions"]} == {competition.pk, following.pk}
     assert visitor.ranking(competition) == totals[-1]  # the archive still shows the final results

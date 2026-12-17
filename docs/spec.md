@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.22)
+# saarTURNier System – Specification (v1.23)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.23**
+  - While a new competition is still in setup, the public views open the most recent archived competition by default, so visitors keep seeing the last results until the new competition starts (§9.4). Walkthrough step 17 adjusted (§12).
 - **v1.22**
   - Among equal scores on an apparatus, the higher E score, then the higher D score decides which routines count; if those are equal too, the routine entered first counts. The sums do not change (§8).
   - New view "best per apparatus": the top 3 gymnasts of each apparatus, with the same tie-break; places that remain equal are shared. Organizers see it at any time with all entered scores; the public sees it once the competition is closed (§2.3, §9.5).
@@ -548,7 +550,7 @@ A single public view of where the competition stands. It also serves as the sche
 ### 9.4 Competition Selector & Archive
 
 - The public views (§9.2, §9.3, §9.5) offer a selector for all competitions, labelled with name and date, when there is more than one competition
-- The default is the competition that is not archived; if there is none, the most recent archived competition
+- The default is the competition that is not archived, once it has started (RUNNING). While it is still in setup, or if there is none, the default is the most recent archived competition; if there is no archived one either, the competition in setup
 - Each competition has its own stable address, so that results can be linked
 - For an archived competition, the views show its final state; the rotation selector works as in §9.2
 - This replaces the current results archive (one page per year)
@@ -623,7 +625,7 @@ It uses 2 rotation groups, so that idle apparatus pairs are covered.
 14. The organizer adds a late substitute to a team's members; deleting a gymnast who has routines is rejected, renaming works
 15. Rotations 2 to 4 run the same way; the rotation selector shows the results up to the selected rotation and offers no rotation beyond the latest published one
 16. After rotation 4 is ended, the organizer closes the competition, and it becomes read-only; the judges panel logins no longer grant access
-17. The organizer creates the next competition with a new date; creating it before the previous one was closed would have been rejected. The public views now default to the new competition and still offer the archived one in the competition selector
+17. The organizer creates the next competition with a new date; creating it before the previous one was closed would have been rejected. While the new competition is in setup, the public views still default to the archived one and offer the new one in the competition selector
 
 ---
 

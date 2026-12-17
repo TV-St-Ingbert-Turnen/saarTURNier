@@ -29,11 +29,13 @@ PAGES = {
 
 
 def default_competition() -> Competition | None:
-    """The competition that is not archived; else the most recent archived one (§9.4)."""
-    return (
-        Competition.objects.current()
-        or Competition.objects.filter(state=CompetitionState.ARCHIVED).order_by("-date", "-pk").first()
-    )
+    """The competition that is not archived, once it has started; before that, the most recent
+    archived one, so visitors keep seeing the last results during setup (§9.4)."""
+    current = Competition.objects.current()
+    if current is not None and current.state != CompetitionState.SETUP:
+        return current
+    archived = Competition.objects.filter(state=CompetitionState.ARCHIVED).order_by("-date", "-pk").first()
+    return archived or current
 
 
 def index(request: HttpRequest) -> HttpResponse:
