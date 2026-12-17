@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.19)
+# saarTURNier System – Specification (v1.20)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.20**
+  - When the individual results show a single apparatus pair (apparatus filter, or one pair at a time on phones), they list only gymnasts with a routine on that pair; a team that has not performed on that pair yet shows one line naming the rotation in which it will (§9.2).
 - **v1.19**
   - The individual results no longer highlight the routines of the selected rotation; only the counting scores are marked (§9.2).
 - **v1.18**
@@ -507,6 +509,7 @@ Both views show published scores only.
 **Apparatus filter**
 - The individual results offer a filter for one apparatus pair; the default is all pairs
 - With a filter, each team table shows only that pair's column, with both the women's and the men's section
+- With a single pair shown (filter, or one pair at a time on phones), only gymnasts with a routine on that pair are listed; a team that has not performed on that pair up to the selected rotation shows one line instead of its table, naming the rotation in which it will
 
 **Team ranking**
 - Columns: rank, team, one subtotal per apparatus pair ("–" as in the individual results), and points (team total)

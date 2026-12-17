@@ -4,7 +4,7 @@
 {% block filters %}
 <form method="get">
   {% include "competition/_rotation_filter.html" %}
-  <label class="pair-filter">Gerät
+  <label{% if columns > 1 %} class="pair-filter"{% endif %}>Gerät
     <select name="geraet" onchange="this.form.submit()">
       <option value="">alle</option>
       {% for value, label in column_choices %}<option value="{{ value }}" {% if column_value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -35,16 +35,20 @@
         <h3>{{ result.rank }}. {{ result.team.name }}</h3>
         <span class="team-total">{{ result.total }} Punkte</span>
       </div>
+      {% for item in result.pending %}
+        <p class="pending p{{ item.pair }}{% if columns == 1 %} shown{% endif %}">{{ item.label }}: noch nicht geturnt (Durchgang {{ item.rotation }})</p>
+      {% endfor %}
+      {% if columns > 1 or not result.pending %}
       <div class="table-wrap">
-        <table class="sheet{% if columns > 1 %} all-pairs{% endif %}">
+        <table class="sheet{% if columns > 1 %} all-pairs {{ result.pending_classes }}{% endif %}">
           {% for section in result.sections %}
-            <tbody>
+            <tbody class="section {{ section.pair_classes }}">
               <tr class="section-head">
                 <th class="name">{{ section.label }}</th>
                 {% for apparatus in section.apparatus %}<th class="pc p{{ apparatus.pair }}">{{ apparatus.short_label }}</th>{% endfor %}
               </tr>
               {% for row in section.rows %}
-                <tr>
+                <tr class="gymnast {{ row.pair_classes }}">
                   <th class="name">{{ row.gymnast.name }}</th>
                   {% for cell in row.cells %}
                     <td class="cell readonly pc p{{ cell.apparatus.pair }}{% if cell.counting %} counting{% endif %}">
@@ -65,6 +69,7 @@
           </tfoot>
         </table>
       </div>
+      {% endif %}
     </section>
   {% endfor %}
 {% endif %}

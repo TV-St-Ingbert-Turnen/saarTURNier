@@ -162,10 +162,24 @@ class ResultCell:
         return self._score("total")
 
 
+def _pair_classes(pairs: set[int]) -> str:
+    return " ".join(f"has-p{pair}" for pair in sorted(pairs))
+
+
 @dataclass
 class ResultRow:
     gymnast: Gymnast
     cells: list[ResultCell]
+
+    @property
+    def pairs(self) -> set[int]:
+        """The apparatus pairs on which the gymnast has a routine."""
+        return {cell.apparatus.pair for cell in self.cells if cell.routine}
+
+    @property
+    def pair_classes(self) -> str:
+        """CSS classes; on phones, rows without a routine on the shown pair are hidden."""
+        return _pair_classes(self.pairs)
 
 
 @dataclass
@@ -176,6 +190,19 @@ class ResultSection:
     apparatus: list[Apparatus]  # per shown column
     rows: list[ResultRow]
 
+    @property
+    def pair_classes(self) -> str:
+        return _pair_classes(set().union(*(row.pairs for row in self.rows)))
+
+
+@dataclass
+class PendingPair:
+    """An apparatus pair the team has not performed on up to the selected rotation."""
+
+    pair: int
+    label: str
+    rotation: int  # when the team performs there
+
 
 @dataclass
 class TeamResult:
@@ -184,11 +211,17 @@ class TeamResult:
     total: str
     column_totals: list[tuple[int, str]]  # per shown column: (apparatus pair, its subtotal or "–")
     sections: list[ResultSection]
+    pending: list[PendingPair]  # shown pairs the team has not reached yet
+
+    @property
+    def pending_classes(self) -> str:
+        return " ".join(f"todo-p{item.pair}" for item in self.pending)
 
 
 def individual_results(published: Published, rotation: int, pairs: list[int]) -> list[TeamResult]:
     """One entry per team, ordered by rank. Each column is an apparatus pair (all of them unless
-    the apparatus filter is used); the women's section comes first, then the men's."""
+    the apparatus filter is used); the women's section comes first, then the men's. With a
+    single pair, only gymnasts with a routine on it are listed (§9.2)."""
     routines = published.up_to(rotation)
     scored = _scored(routines)
     counting = rules.counting_routines(scored)
@@ -213,7 +246,9 @@ def individual_results(published: Published, rotation: int, pairs: list[int]) ->
                             counting=routine is not None and routine.pk in counting,
                         )
                     )
-                rows.append(ResultRow(gymnast, cells))
+                row = ResultRow(gymnast, cells)
+                if len(pairs) > 1 or row.pairs:
+                    rows.append(row)
             if rows:
                 sections.append(ResultSection(GENDER_LABELS[gender], apparatus, rows))
         results.append(
@@ -223,6 +258,11 @@ def individual_results(published: Published, rotation: int, pairs: list[int]) ->
                 total=rules.format_score(standing.total),
                 column_totals=[(pair, pair_total(team, pair, standing.pair_totals[pair], rotation)) for pair in pairs],
                 sections=sections,
+                pending=[
+                    PendingPair(pair, APPARATUS_PAIRS[pair].label, rules.rotation_for(team.group, pair))
+                    for pair in pairs
+                    if rules.rotation_for(team.group, pair) > rotation
+                ],
             )
         )
     return results

@@ -112,6 +112,9 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     assert results[0].column_totals == [(1, "21.00"), (2, "–"), (3, "–"), (4, "–")]
     content = response.content.decode()
     assert 'class="cell readonly pc p1 counting"' in content
+    # Phones show one pair at a time; these classes let them hide rows without a routine on it
+    assert '<tr class="gymnast has-p1">' in content
+    assert '<p class="pending p2">Sprung: noch nicht geturnt (Durchgang 2)</p>' in content
     assert '<nav class="pair-tabs"' in content
     assert 'class="cell readonly pc p1"' in content
     assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
@@ -129,7 +132,7 @@ def test_columns_are_apparatus_pairs_with_women_first(client, running_competitio
     assert (men.label, [row.gymnast.name for row in men.rows]) == ("männlich", ["Bernd"])
     assert women.apparatus == [Apparatus.FLOOR_WOMEN, Apparatus.VAULT_WOMEN, Apparatus.UNEVEN_BARS, Apparatus.BALANCE_BEAM]
     assert men.apparatus == [Apparatus.FLOOR_MEN, Apparatus.VAULT_MEN, Apparatus.HORIZONTAL_BAR, Apparatus.PARALLEL_BARS]
-    table = response.content.decode().split('<table class="sheet all-pairs">')[1]
+    table = response.content.decode().split('<table class="sheet all-pairs todo-p2 todo-p3 todo-p4">')[1]
     assert table.index("weiblich") < table.index("Schwebebalken") < table.index("männlich") < table.index("Barren</th>")
 
 
@@ -139,13 +142,21 @@ def test_apparatus_filter_shows_one_pair_column(client, running_competition, tea
     make_gymnast(tv_a, Gender.MEN, "Bernd")
     competition = _end_rotation(running_competition)
 
-    response = client.get(_url("public_individual", competition, geraet="schwebebalken-barren"))
+    response = client.get(_url("public_individual", competition, geraet="boden"))
     assert response.context["columns"] == 1
-    women, men = response.context["teams"][0].sections
-    assert women.apparatus == [Apparatus.BALANCE_BEAM] and men.apparatus == [Apparatus.PARALLEL_BARS]
+    (women,) = response.context["teams"][0].sections  # Bernd has no floor routine: not listed
+    assert women.apparatus == [Apparatus.FLOOR_WOMEN] and [row.gymnast.name for row in women.rows] == ["Anna"]
     assert len(women.rows[0].cells) == 1
-    assert response.context["teams"][0].column_totals == [(4, "–")]
+    assert response.context["teams"][0].column_totals == [(1, "11.00")]
     assert '<nav class="pair-tabs"' not in response.content.decode()
+
+    # A pair the team has not reached yet: one line instead of the table
+    response = client.get(_url("public_individual", competition, geraet="schwebebalken-barren"))
+    result = response.context["teams"][0]
+    assert [(item.label, item.rotation) for item in result.pending] == [("Schwebebalken / Barren", 4)]
+    content = response.content.decode()
+    assert '<p class="pending p4 shown">Schwebebalken / Barren: noch nicht geturnt (Durchgang 4)</p>' in content
+    assert "Anna" not in content
 
     response = client.get(_url("public_individual", competition, geraet="unbekannt"))
     assert response.context["columns"] == 4

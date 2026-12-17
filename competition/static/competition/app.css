@@ -165,6 +165,7 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 /* The same column widths in every team table; on wider screens also equal pair columns in the ranking */
 .public table.sheet { table-layout: fixed; width: 100%; }
 .public table.sheet th.name { width: 14rem; }
+.public table.sheet:not(.all-pairs) { max-width: 34rem; }  /* one pair: keep the values near the names */
 @media (min-width: 601px) {
   table.ranking { table-layout: fixed; width: 100%; }
   table.ranking th:first-child { width: 4.5rem; }
@@ -174,6 +175,8 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 /* Shown on phones only (below) */
 .pair-line, .pair-tabs, .schedule-narrow { display: none; }
+.pending { display: none; margin: 0.4rem 0 0; color: var(--muted); }
+.pending.shown { display: block; }
 
 /* Phones: no sideways scrolling for visitors */
 @media (max-width: 600px) {
@@ -194,6 +197,15 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
   }
   body[data-pair="1"] .sheet.all-pairs .pc:not(.p1), body[data-pair="2"] .sheet.all-pairs .pc:not(.p2),
   body[data-pair="3"] .sheet.all-pairs .pc:not(.p3), body[data-pair="4"] .sheet.all-pairs .pc:not(.p4) { display: none; }
+  /* Only gymnasts with a routine on the shown pair; a team that has not reached it gets one line */
+  body[data-pair="1"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p1),
+  body[data-pair="2"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p2),
+  body[data-pair="3"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p3),
+  body[data-pair="4"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p4),
+  body[data-pair="1"] .sheet.all-pairs.todo-p1, body[data-pair="2"] .sheet.all-pairs.todo-p2,
+  body[data-pair="3"] .sheet.all-pairs.todo-p3, body[data-pair="4"] .sheet.all-pairs.todo-p4 { display: none; }
+  body[data-pair="1"] .pending.p1, body[data-pair="2"] .pending.p2,
+  body[data-pair="3"] .pending.p3, body[data-pair="4"] .pending.p4 { display: block; }
   .public table.sheet th.name { white-space: normal; width: 55%; }
   .public .cell { min-width: 0; }
   /* Progress: one block per rotation */
