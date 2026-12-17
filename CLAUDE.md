@@ -75,7 +75,8 @@ The scale is small: about 15 teams, about 20 judges, up to 300 viewers, about 50
 
 ## Working conventions
 
-- Branches: `main` is production-ready, and `mvp` is active development. Open PRs against `mvp`.
+- Branches: `dev` is active development; commit and push there. `main` holds released versions only: when a version is ready, open a PR from `dev` into `main`, merge it with a merge commit, and tag the merge commit on `main`. `mvp` is frozen at v0.1.0 (the first complete version); never commit to it.
+- Versions: Semantic Versioning with annotated tags `vMAJOR.MINOR.PATCH` on `main` (`v0.1.0` is the MVP). While in 0.x, raise MINOR for a release with new features and PATCH for fixes only.
 - Commit and push to GitHub regularly, at meaningful stages rather than after every small change. A stage is a coherent step that works on its own: for example a finished feature, a completed refactoring, a spec update, or a set of passing tests for one area. Don't commit broken or half-done work.
 - Write clear commit messages: a short summary line in the imperative with a type prefix (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`), then a body explaining *why* when the change is not obvious.
 - Write tests for state transitions, the fairness invariant, the routine limit and aggregation. These are the parts where bugs would distort results.
