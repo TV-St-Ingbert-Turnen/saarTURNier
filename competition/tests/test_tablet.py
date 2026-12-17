@@ -273,3 +273,65 @@ def test_after_the_rotation_ends_the_panel_moves_on(judge, running_competition, 
     gymnast = gymnast_on_floor(running_competition)
     response, data = submit(judge, gymnast=gymnast.pk)  # a score for rotation 1, sent too late
     assert response.status_code == 422
+
+
+# --- Completing, next assignment, tablet status, QR login -------------------------------
+
+
+def test_completion_question_knows_the_number_of_routines(judge, running_competition):
+    for _ in range(2):
+        assert submit(judge, gymnast=gymnast_on_floor(running_competition).pk)[0].status_code == 200
+    response = judge.get(reverse("competition:tablet"))
+    assert response.context["view"].routines == 2
+    assert 'data-label="Boden (weiblich)" data-routines="2"' in response.content.decode()
+
+
+def test_the_tablet_names_the_next_assignment(judge, floor_women, running_competition):
+    view = judge.get(reverse("competition:tablet")).context["view"]
+    # 2 groups: panel pair 1 judges floor now, then the bars of group 2 in rotation 2
+    assert (view.next_step.rotation, view.next_step.apparatus, view.next_step.group) == (
+        2, Apparatus.UNEVEN_BARS, 2
+    )
+    services.judge_complete_apparatus(floor_women, Apparatus.FLOOR_WOMEN, 1)
+    content = judge.get(reverse("competition:tablet")).content.decode()
+    assert "Nächster Einsatz: <strong>Durchgang 2 · Stufenbarren</strong> (Riege 2)" in content
+
+
+def test_the_next_assignment_is_shown_before_the_start(client, ready_competition):
+    client.force_login(panel_for(ready_competition, 1, Gender.WOMEN).user)
+    content = client.get(reverse("competition:tablet")).content.decode()
+    assert "Nächster Einsatz: <strong>Durchgang 1 · Boden (weiblich)</strong> (Riege 1)" in content
+
+
+def test_every_refresh_reports_the_tablet_and_its_unsent_scores(judge, floor_women):
+    assert floor_women.tablet_seen is None
+    judge.get(reverse("competition:tablet"), {"unsent": "3"}, HTTP_HX_REQUEST="true")
+    floor_women.refresh_from_db()
+    assert floor_women.tablet_seen is not None and floor_women.tablet_unsent == 3
+    judge.get(reverse("competition:tablet"), {"unsent": "0"}, HTTP_HX_REQUEST="true")
+    floor_women.refresh_from_db()
+    assert floor_women.tablet_unsent == 0
+    assert "hx-vals='js:{unsent:" in judge.get(reverse("competition:tablet")).content.decode()
+
+
+def test_the_qr_code_logs_a_tablet_in_with_one_tap(client, running_competition):
+    from competition.judge_views import qr_token
+
+    panel, _ = services.new_passwords([panel_for(running_competition, 1, Gender.WOMEN)])[0]
+    url = reverse("competition:judge_qr", args=[qr_token(panel.user)])
+    response = client.get(url)  # opening the link alone does not log in
+    assert "<h1>Kampfgericht 1 (weiblich): Boden, Stufenbarren</h1>" in response.content.decode()
+    assert client.get(reverse("competition:tablet")).status_code == 302
+    assert client.post(url)["Location"] == reverse("competition:tablet")
+    assert client.get(reverse("competition:tablet")).status_code == 200
+
+
+def test_new_passwords_invalidate_old_qr_codes(client, running_competition):
+    from competition.judge_views import qr_token
+
+    panel, _ = services.new_passwords([panel_for(running_competition, 1, Gender.WOMEN)])[0]
+    url = reverse("competition:judge_qr", args=[qr_token(panel.user)])
+    services.new_passwords([panel])
+    assert "gilt nicht mehr" in client.post(url).content.decode()
+    assert "gilt nicht mehr" in client.get(reverse("competition:judge_qr", args=["kaputt"])).content.decode()
+    assert client.get(reverse("competition:tablet")).status_code == 302

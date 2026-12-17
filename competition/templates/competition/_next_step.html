@@ -1,0 +1,5 @@
+{% if view.next_step %}
+  <p class="next-step">Nächster Einsatz: <strong>Durchgang {{ view.next_step.rotation }} · {{ view.next_step.apparatus.label }}</strong> (Riege {{ view.next_step.group }})</p>
+{% elif view.rotation %}
+  <p class="next-step">Danach hat Ihr Kampfgericht keinen weiteren Einsatz.</p>
+{% endif %}

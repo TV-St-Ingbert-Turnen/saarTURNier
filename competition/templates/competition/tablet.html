@@ -27,6 +27,7 @@
 
 {# Refreshed every 4 seconds (§10), but not while the entry dialog is open. #}
 <div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s [window.tabletIdle ? tabletIdle() : true]"
+     hx-vals='js:{unsent: window.saarTablet ? saarTablet.unsent() : ""}'
      hx-select="#live" hx-swap="outerHTML"
      data-rotation="{{ view.rotation|default:'' }}" data-apparatus="{{ view.apparatus.value|default:'' }}"
      data-editable="{{ view.editable|yesno:'1,' }}" data-max="{{ view.max_routines }}">
@@ -36,6 +37,7 @@
       {% if view.competition.state == "SETUP" %}
         <h1>Der Wettkampf hat noch nicht begonnen</h1>
         <p>Sobald die Organisation den Wettkampf startet, erscheinen hier die Mannschaften.</p>
+        {% include "competition/_next_step.html" %}
       {% else %}
         <h1>Alle Durchgänge sind beendet</h1>
         <p>Vielen Dank! Für dieses Kampfgericht ist nichts mehr zu tun.</p>
@@ -45,6 +47,7 @@
     <section class="card notice">
       <h1>Durchgang {{ view.rotation }}: Pause</h1>
       <p>Ihr Kampfgericht hat in diesem Durchgang kein Gerät zu werten.</p>
+      {% include "competition/_next_step.html" %}
     </section>
   {% else %}
     <div class="title-row">
@@ -53,6 +56,7 @@
     </div>
     {% if not view.editable %}
       <p class="notice-line">Das Gerät ist abgeschlossen. Änderungen sind nur noch durch die Organisation möglich.</p>
+      {% include "competition/_next_step.html" %}
     {% endif %}
 
     {% for team in view.teams %}
@@ -80,7 +84,8 @@
     {% endfor %}
 
     {% if view.editable %}
-      <form method="post" action="{% url 'competition:judge_complete' %}" id="complete-form" class="complete">
+      <form method="post" action="{% url 'competition:judge_complete' %}" id="complete-form" class="complete"
+            data-label="{{ view.apparatus.label }}" data-routines="{{ view.routines }}">
         {% csrf_token %}
         <input type="hidden" name="apparatus" value="{{ view.apparatus.value }}">
         <input type="hidden" name="rotation" value="{{ view.rotation }}">

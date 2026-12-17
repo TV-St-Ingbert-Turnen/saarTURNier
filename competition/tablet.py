@@ -38,6 +38,15 @@ class RouteStep:
 
 
 @dataclass
+class NextStep:
+    """Where the panel judges next (shown during a pause, after completing, and before the start)."""
+
+    rotation: int
+    apparatus: Apparatus
+    group: int
+
+
+@dataclass
 class TabletState:
     panel: JudgesPanel
     competition: Competition
@@ -47,6 +56,12 @@ class TabletState:
     group: int | None = None
     teams: list[TeamEntry] = field(default_factory=list)
     route: list[RouteStep] = field(default_factory=list)
+    next_step: NextStep | None = None
+
+    @property
+    def routines(self) -> int:
+        """Routines entered on the panel's apparatus in this rotation, for the completion question."""
+        return sum(team.count for team in self.teams)
 
     @property
     def editable(self) -> bool:
@@ -71,6 +86,12 @@ def tablet_state(panel: JudgesPanel) -> TabletState:
         for rotation in range(1, rules.NUM_ROTATIONS + 1)
     ]
     rotation = status.active_rotation
+    if rotation is not None or competition.is_setup:
+        first = rotation + 1 if rotation is not None else 1
+        step = next((s for s in view.route if s.rotation >= first and s.apparatus is not None), None)
+        if step is not None:
+            group = rules.group_on_pair(competition.num_groups, step.rotation, step.apparatus.pair)
+            view.next_step = NextStep(step.rotation, step.apparatus, group)
     if rotation is None:
         return view
     view.rotation = rotation

@@ -281,12 +281,20 @@
     if (button && !button.disabled) openEntry(button);
   });
 
+  // J1: the total number of routines, so that a forgotten gymnast is noticed before completing.
+  function completeQuestion(data) {
+    const count = Number(data.routines || 0);
+    const routines = count === 1 ? "1 Übung" : `${count} Übungen`;
+    return `${data.label || "Gerät"} abschließen? In diesem Durchgang sind ${routines} gewertet. ` +
+      "Danach kann nur noch die Organisation Wertungen ändern.";
+  }
+
   document.addEventListener("submit", function (event) {
     if (event.target.id !== "complete-form") return;
     if (load(QUEUE_KEY).length > 0) {
       event.preventDefault();
       window.alert("Es sind noch Wertungen nicht gesendet. Bitte warten, bis die Verbindung wieder steht.");
-    } else if (!window.confirm("Gerät abschließen? Danach kann nur noch die Organisation Wertungen ändern.")) {
+    } else if (!window.confirm(completeQuestion(event.target.dataset))) {
       event.preventDefault();
     }
   });
@@ -322,5 +330,9 @@
   });
 
   // For tests in a browser without a server.
-  window.saarTablet = { enqueue, send, render, uuid4, queueKey: QUEUE_KEY };
+  // unsent(): reported with every refresh, so that organizers see waiting scores (§10).
+  window.saarTablet = {
+    enqueue, send, render, uuid4, completeQuestion, queueKey: QUEUE_KEY,
+    unsent: function () { return load(QUEUE_KEY).length; },
+  };
 })();

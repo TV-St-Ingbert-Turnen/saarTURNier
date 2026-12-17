@@ -9,16 +9,18 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from competition import results, rules, scoresheet, services
-from competition.models import Competition, Gymnast, Routine
+from competition.models import Competition, Gymnast, JudgesPanel, Routine
 from competition.rules import (
     APPARATUS_PAIRS,
     Apparatus,
@@ -60,12 +62,37 @@ def _control_competition() -> Competition | None:
 # --- Control page ------------------------------------------------------------
 
 
+TABLET_ONLINE = timedelta(seconds=15)  # tablets refresh every 4 s; three missed refreshes count as offline
+
+
+@dataclass
+class TabletStatus:
+    """What organizers see of a judges panel's tablet (§10)."""
+
+    text: str
+    ok: bool
+
+
+def tablet_status(panel: JudgesPanel | None, now: datetime) -> TabletStatus | None:
+    if panel is None:
+        return None
+    if panel.tablet_seen is None:
+        return TabletStatus("Tablet noch nicht angemeldet", False)
+    if now - panel.tablet_seen > TABLET_ONLINE:
+        return TabletStatus(f"Tablet ohne Verbindung seit {timezone.localtime(panel.tablet_seen):%H:%M} Uhr", False)
+    if panel.tablet_unsent:
+        count = panel.tablet_unsent
+        return TabletStatus(f"Tablet verbunden, {count} {'Wertung' if count == 1 else 'Wertungen'} noch nicht gesendet", False)
+    return TabletStatus("Tablet verbunden", True)
+
+
 @dataclass
 class ApparatusView:
     apparatus: Apparatus
     state: ApparatusState
     panel: str  # the judges panel scoring this apparatus
     counts: list[tuple[str, int]]  # team name, routines on this apparatus
+    tablet: TabletStatus | None = None
 
     @property
     def label(self) -> str:
@@ -125,6 +152,8 @@ def _active_pairs(competition: Competition, rotation: int) -> list[PairView]:
         .order_by()
     }
     assignment = rules.default_panel_pair_assignment(competition.num_groups)
+    panels = {(panel.pair_number, panel.gender): panel for panel in competition.judges_panels.all()}
+    now = timezone.now()
     pairs = []
     for pair in sorted(rules.pairs_in_use(competition.num_groups, rotation)):
         group = rules.group_on_pair(competition.num_groups, rotation, pair)
@@ -143,6 +172,7 @@ def _active_pairs(competition: Competition, rotation: int) -> list[PairView]:
                     state=status.apparatus_state(rotation, apparatus),
                     panel=rules.panel_label(competition.num_groups, assignment[pair], apparatus.gender),
                     counts=[(team.name, counts.get((team.id, apparatus.value), 0)) for team in teams],
+                    tablet=tablet_status(panels.get((assignment[pair], apparatus.gender.value)), now),
                 )
             )
         pairs.append(view)
@@ -164,7 +194,7 @@ def control(request: HttpRequest) -> HttpResponse:
             pairs=_active_pairs(competition, active) if active else [],
             ready_to_end=status.ready_to_end,
             all_rotations_ended=status.ended_rotations == rules.NUM_ROTATIONS,
-            setup_problems=services.setup_problems(competition) if competition.is_setup else [],
+            checklist=services.setup_checklist(competition) if competition.is_setup else [],
             max_routines=rules.MAX_ROUTINES_PER_TEAM_APPARATUS,
         )
     return render(request, "competition/control.html", context)

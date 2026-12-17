@@ -127,7 +127,7 @@ def test_competition_page_prints_credentials_below_its_panels(organizer_client, 
     change_url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
     url = reverse("admin:competition_competition_credentials", args=[ready_competition.pk])
     content = organizer_client.get(change_url).content.decode()
-    assert content.index("Kampfrichter/innen") < content.index(url)
+    assert content.index("Kampfrichter/innen") < content.rindex(url)  # also in the start checklist
 
     response = organizer_client.get(url)
     assert "werden abgemeldet" in response.content.decode()
@@ -208,12 +208,12 @@ def test_lists_are_filtered_by_competition(organizer_client, ready_competition):
     assert {panel.competition_id for panel in panels} == {current.pk}
 
 
-def test_competition_page_lists_panels_with_change_links(organizer_client, ready_competition):
+def test_competition_page_lists_panels_and_links_teams(organizer_client, ready_competition):
     url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
     content = organizer_client.get(url).content.decode()
     for panel in ready_competition.judges_panels.all():
-        assert reverse("admin:competition_judgespanel_change", args=[panel.pk]) in content
-        assert panel.label in content
+        assert panel.label in content  # judge names are edited in place; no link per panel
+    assert reverse("admin:competition_judgespanel_changelist") in content
     for team in ready_competition.teams.all():
         assert reverse("admin:competition_team_change", args=[team.pk]) in content
 
@@ -345,3 +345,66 @@ def test_admin_uses_the_saarturnier_look_without_groups(organizer_client):
     assert "competition/logo.svg" in content
     assert "dark_mode.css" not in content and "theme-toggle" not in content  # light design only
     assert "Gruppen" not in content  # permission groups are not used
+
+
+# --- Setup aids -------------------------------------------------------------------
+
+
+def _panel_forms(response):
+    return next(f for f in response.context["inline_admin_formsets"] if f.formset.model is JudgesPanel).formset
+
+
+def _post_judges(client, competition, names: list[str]):
+    """Submit the competition page with the given judge names, one per panel, in panel order."""
+    url = reverse("admin:competition_competition_change", args=[competition.pk])
+    response = client.get(url)
+    data = {"name": competition.name, "date": str(competition.date), "num_groups": competition.num_groups}
+    for formset in response.context["inline_admin_formsets"]:
+        fs = formset.formset
+        data.update({f"{fs.prefix}-{k}": v for k, v in fs.management_form.initial.items()})
+        for i, form in enumerate(fs.forms):
+            data[f"{fs.prefix}-{i}-id"] = form.instance.pk
+            data[f"{fs.prefix}-{i}-competition"] = competition.pk
+            if fs.model is JudgesPanel:
+                data[f"{fs.prefix}-{i}-judges"] = names[i]
+            else:
+                data[f"{fs.prefix}-{i}-name"] = form.instance.name
+                data[f"{fs.prefix}-{i}-group"] = form.instance.group or ""
+    return client.post(url, data)
+
+
+def test_judge_names_are_entered_on_the_competition_page(organizer_client, ready_competition):
+    panels = list(ready_competition.judges_panels.all())
+    names = ["Anna, Bert", "Carla", "Dora", "Emil"][: len(panels)]
+    response = _post_judges(organizer_client, ready_competition, names)
+    assert response.status_code == 302, response.context and response.context["errors"]
+    assert [", ".join(j.name for j in p.judges.all()) for p in ready_competition.judges_panels.all()] == names
+    _post_judges(organizer_client, ready_competition, ["Anna"] + names[1:])
+    assert [j.name for j in panels[0].judges.all()] == ["Anna"]
+
+
+def test_judge_names_cannot_be_emptied_after_the_start(organizer_client, running_competition):
+    names = ["" if i == 0 else ", ".join(j.name for j in p.judges.all())
+             for i, p in enumerate(running_competition.judges_panels.all())]
+    response = _post_judges(organizer_client, running_competition, names)
+    assert response.status_code == 200
+    assert "Mindestens eine Kampfrichterin oder ein Kampfrichter." in response.content.decode()
+
+
+def test_team_page_offers_five_rows_and_lists_women_first(organizer_client, ready_competition):
+    team = ready_competition.teams.get(name="TV A")
+    make_gymnast(team, Gender.MEN, "Adam")
+    make_gymnast(team, Gender.WOMEN, "Zoe")
+    response = organizer_client.get(reverse("admin:competition_team_change", args=[team.pk]))
+    formset = response.context["inline_admin_formsets"][0].formset
+    assert [form.instance.name for form in formset.initial_forms] == ["Zoe", "Adam"]
+    assert len(formset.extra_forms) == 5
+    content = response.content.decode()
+    assert "no-row-titles" in content
+    assert "Sichern und neu hinzufügen" not in content
+
+
+def test_user_list_shows_organizers_only(organizer_client, ready_competition):
+    content = organizer_client.get(reverse("admin:accounts_user_changelist")).content.decode()
+    assert "orga" in content
+    assert ready_competition.judges_panels.first().user.username not in content

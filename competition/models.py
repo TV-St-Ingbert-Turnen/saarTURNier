@@ -247,6 +247,10 @@ class JudgesPanel(models.Model):
         related_name="judges_panel",
         verbose_name="Login",
     )
+    # Reported by the panel's tablet with every refresh, so that organizers see a tablet
+    # that lost its connection or still holds scores (§10). Not part of the competition state.
+    tablet_seen = models.DateTimeField("Tablet zuletzt aktiv", null=True, blank=True, editable=False)
+    tablet_unsent = models.PositiveSmallIntegerField("Nicht gesendete Wertungen", default=0, editable=False)
 
     class Meta:
         verbose_name = "Kampfgericht"

@@ -9,16 +9,20 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import timedelta
 from functools import wraps
 
 from django import forms
 from django.contrib import messages
-from django.contrib.auth import logout
+from django.contrib.auth import get_user_model, login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.views import LoginView
+from django.core import signing
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.http import require_POST
 
 from competition import rules, services, tablet
@@ -44,6 +48,50 @@ class JudgeLoginForm(AuthenticationForm):
             raise forms.ValidationError("Das ist kein Login eines Kampfgerichts.", code="no_panel")
         if panel.competition.state == CompetitionState.ARCHIVED:
             raise forms.ValidationError("Dieser Login gilt nur für einen abgeschlossenen Wettkampf.", code="archived")
+
+
+# --- QR login -----------------------------------------------------------------
+# The login slip carries a QR code with a signed link. It is as secret as the password
+# printed next to it, and stops working when the panel gets a new password, because it
+# includes a hash of the stored password.
+
+QR_SALT = "saarturnier.judge-qr"
+
+
+def _password_fingerprint(user) -> str:
+    return salted_hmac(QR_SALT, user.password, algorithm="sha256").hexdigest()[:24]
+
+
+def qr_token(user) -> str:
+    return signing.dumps({"u": user.pk, "p": _password_fingerprint(user)}, salt=QR_SALT, compress=True)
+
+
+def _qr_user(token: str):
+    """The panel login a QR token belongs to, or None if it is invalid or outdated."""
+    try:
+        data = signing.loads(token, salt=QR_SALT)
+    except signing.BadSignature:
+        return None
+    user = get_user_model().objects.filter(pk=data.get("u")).first()
+    if user is None or not user.is_active or not constant_time_compare(data.get("p", ""), _password_fingerprint(user)):
+        return None
+    panel = _panel_of(user)
+    if panel is None or panel.competition.state == CompetitionState.ARCHIVED:
+        return None
+    return user
+
+
+def qr_login(request: HttpRequest, token: str) -> HttpResponse:
+    """Log a tablet in from the QR code on its login slip: one tap on "Anmelden".
+
+    Opening the link only shows the question; logging in needs the POST, so that link
+    previews and scanners that open the address do not log anybody in.
+    """
+    user = _qr_user(token)
+    if user is not None and request.method == "POST":
+        login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        return redirect("competition:tablet")
+    return render(request, "competition/judge_qr.html", {"panel": _panel_of(user) if user else None})
 
 
 class JudgeLoginView(LoginView):
@@ -81,8 +129,22 @@ def judges_panel_required(view):
     return wrapper
 
 
+TABLET_SEEN_INTERVAL = timedelta(seconds=5)  # write at most this often while nothing changes
+
+
+def _record_tablet(panel: JudgesPanel, unsent: str) -> None:
+    """Note that the panel's tablet is online, and how many scores it still holds (§10)."""
+    now = timezone.now()
+    fields: dict = {}
+    if unsent.isdigit() and min(int(unsent), 999) != panel.tablet_unsent:
+        fields["tablet_unsent"] = min(int(unsent), 999)
+    if fields or panel.tablet_seen is None or now - panel.tablet_seen >= TABLET_SEEN_INTERVAL:
+        JudgesPanel.objects.filter(pk=panel.pk).update(tablet_seen=now, **fields)
+
+
 @judges_panel_required
 def tablet_page(request: HttpRequest) -> HttpResponse:
+    _record_tablet(request.panel, request.GET.get("unsent", ""))
     return render(request, "competition/tablet.html", {"view": tablet.tablet_state(request.panel)})
 
 

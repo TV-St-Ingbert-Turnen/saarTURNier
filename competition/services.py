@@ -11,11 +11,13 @@ from __future__ import annotations
 import secrets
 import uuid
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count
+from django.urls import reverse
 
 from competition import rules
 from competition.models import Competition, Gymnast, JudgesPanel, Routine, Team
@@ -30,6 +32,39 @@ def setup_problems(competition: Competition) -> list[str]:
     panels = competition.judges_panels.annotate(num_judges=Count("judges"))
     judges_per_panel = {panel.label: panel.num_judges for panel in panels}
     return rules.check_ready_to_start(competition.num_groups, team_groups, judges_per_panel)
+
+
+@dataclass
+class ChecklistItem:
+    text: str
+    url: str  # where to fix it
+    blocking: bool  # True: prevents the start (§7.1); False: a hint only
+
+
+def setup_checklist(competition: Competition) -> list[ChecklistItem]:
+    """The start problems with links to where they are fixed, then hints that do not block
+    the start: teams without members, and logins whose slips have not been printed."""
+    page = reverse("admin:competition_competition_change", args=[competition.pk])
+    items = [
+        ChecklistItem(
+            problem,
+            page + ("#judges_panels-group" if "Kampfricht" in problem or "Kampfgericht" in problem else "#teams-group"),
+            True,
+        )
+        for problem in setup_problems(competition)
+    ]
+    for team in competition.teams.annotate(members=Count("gymnasts")).filter(members=0).order_by("name"):
+        items.append(ChecklistItem(
+            f"{team.name} hat noch keine Turner/innen.", reverse("admin:competition_team_change", args=[team.pk]), False
+        ))
+    panels = competition.judges_panels.select_related("user")
+    if any(not panel.user.has_usable_password() for panel in panels):
+        items.append(ChecklistItem(
+            "Die Zugangsdaten der Kampfgerichte sind noch nicht gedruckt.",
+            reverse("admin:competition_competition_credentials", args=[competition.pk]),
+            False,
+        ))
+    return items
 
 
 def _username(competition: Competition, pair_number: int, gender: Gender) -> str:

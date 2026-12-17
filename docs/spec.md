@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.20)
+# saarTURNier System – Specification (v1.21)
 
 ## Purpose
 
@@ -10,6 +10,11 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.21**
+  - Each login slip carries a QR code that logs its tablet in with one tap; a new password invalidates it (§2.2).
+  - The judges panel view names the panel's next assignment, and the completion question states how many routines were entered (§2.2).
+  - Before the start, the organizer sees what still prevents it, with links to where it is fixed, and hints that do not prevent it (§2.3, §7.1).
+  - Organizers see for each open apparatus whether its panel's tablet is connected and how many scores it has not sent yet (§2.3, §10).
 - **v1.20**
   - When the individual results show a single apparatus pair (apparatus filter, or one pair at a time on phones), they list only gymnasts with a routine on that pair; a team that has not performed on that pair yet shows one line naming the rotation in which it will (§9.2).
 - **v1.19**
@@ -110,6 +115,7 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 - One tablet per judges panel
 - Judges panels and their logins belong to one competition; a new competition gets new judges panels with new logins. Logins of an archived competition no longer grant any access
 - The system generates usernames and passwords. Organizers print them as one slip per tablet. A password can be shown only when it is generated; generating a new one logs out a tablet that still uses the old one
+- Each slip also carries a QR code that opens the login of its panel, so that a tablet logs in with one tap instead of typing. The QR code is as secret as the password next to it; generating a new password makes it invalid
 
 #### Fairness & Assignment Invariant (Critical)
 
@@ -155,6 +161,8 @@ This leads to the assignment rules:
 - Recommended layout: a **team view** showing all gymnasts of one team at once, where the score is entered for the gymnast currently performing
 - For each team, the view shows how many routines have been entered on this apparatus (for example "2 of 3")
 - The view shows the connection status (§10)
+- Before the competition starts, during a pause and after its apparatus is completed, the view names the panel's next assignment (rotation, apparatus, rotation group)
+- Before marking the apparatus as completed, the panel confirms; the question states how many routines were entered on the apparatus in this rotation
 
 ### 2.3 Organizers
 - Full control role
@@ -176,11 +184,13 @@ This leads to the assignment rules:
 - Enter the names of the judges of each judges panel (at least one per panel)
 - Print the logins of all judges panels, or generate a new password for single panels
 - Teams can be added, moved and deleted **only during setup** (§7.1)
+- Before the start, see what still prevents it (§7.1), each with a link to where it is fixed, and hints that do not prevent it: teams without team members, and logins that have not been printed yet
 
 #### During the Competition
 - Change team members while the competition is running (for example add a late substitute or fix a name). Only organizers can do this. A gymnast who has routines can be renamed but not deleted.
 - See an overview of all scores, filterable by rotation and apparatus; organizers add, edit and delete routines there
 - See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
+- See for each open apparatus whether its judges panel's tablet is connected and how many scores it has not sent yet (§10)
 
 ---
 
@@ -546,6 +556,7 @@ A single public view of where the competition stands. It also serves as the sche
 - Local buffering of score inputs
 - Automatic retry when connectivity is restored
 - A visible connection status, with a warning if the server has not been reached for about 10 seconds
+- Every refresh tells the server that the tablet is online and how many scores wait in its buffer. A tablet counts as disconnected when it has not refreshed for about 15 seconds; organizers see this (§2.3)
 
 ### Real-Time Updates
 - Live propagation to **judges and organizers** of:

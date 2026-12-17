@@ -12,18 +12,19 @@
     <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
     <span class="badge state-{{ competition.state|lower }}">{{ state_label }}</span>
   </div>
-  <p class="links">
-    <a href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a>
-    · <a href="{% url 'competition:ranking' %}">Mannschaftswertung</a>
-    · <a href="{% url 'competition:scores' %}">Einzelergebnisse</a>
-  </p>
+  <p class="links"><a href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a></p>
 
   {% if competition.state == "SETUP" %}
     <section class="card">
       <h2>Wettkampf starten</h2>
-      {% if setup_problems %}
-        <p>Der Wettkampf kann noch nicht starten:</p>
-        <ul class="problems">{% for problem in setup_problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+      {% regroup checklist by blocking as kinds %}
+      {% for kind in kinds %}
+        <p>{% if kind.grouper %}Der Wettkampf kann noch nicht starten:{% else %}Hinweise (verhindern den Start nicht):{% endif %}</p>
+        <ul class="{% if kind.grouper %}problems{% else %}hints{% endif %}">
+          {% for item in kind.list %}<li><a href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}
+        </ul>
+      {% endfor %}
+      {% if checklist.0.blocking %}
         <button type="button" disabled>Wettkampf starten</button>
       {% else %}
         <p>Alles bereit. Mit dem Start beginnt Durchgang 1. Danach sind Mannschaften, Riegen und Kampfgerichte gesperrt.</p>
@@ -63,6 +64,7 @@
                   <span class="badge apparatus-{{ item.state|lower }}">{{ item.state_label }}</span>
                 </div>
                 <p class="meta">{{ item.panel }}</p>
+                {% if item.tablet and item.state == "OPEN" %}<p class="tablet-status {{ item.tablet.ok|yesno:'ok,warn' }}">{{ item.tablet.text }}</p>{% endif %}
                 <ul class="counts">
                   {% for team, count in item.counts %}<li>{{ team }}: {{ count }} von {{ max_routines }}</li>{% endfor %}
                 </ul>

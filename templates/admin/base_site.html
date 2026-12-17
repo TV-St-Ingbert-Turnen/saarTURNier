@@ -12,6 +12,12 @@
 
 {% block extrastyle %}{{ block.super }}
 <style>
+  /* Team members: no row titles above the name fields (the name is in the field) */
+  .no-row-titles td.original p { display: none; }
+  .inline-group .tabular fieldset.no-row-titles tr.has_original td { padding-top: 8px; }
+  /* Start checklist on the competition page */
+  ul.checklist { margin: 0.2rem 0 0.6rem; padding-left: 1.2rem; }
+  ul.checklist li { list-style: disc; }
   /* The saarTURNier palette (see competition/static/competition/app.css). */
   :root, html[data-theme] {
     color-scheme: light;

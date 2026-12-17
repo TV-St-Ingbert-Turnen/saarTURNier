@@ -138,6 +138,11 @@ button.gymnast.pending .score { color: var(--open); font-weight: 700; }
 .outbox .error-title { color: var(--error); }
 .route ol { padding-left: 1.2rem; color: var(--muted); }
 .route li.current { color: var(--text); font-weight: 700; }
+.next-step { margin: 0.6rem 0 0; font-size: 1.1rem; }
+.tablet-status { margin: 0.2rem 0 0.4rem; font-size: 0.85rem; color: var(--muted); }
+.tablet-status.ok::before { content: "●"; color: var(--ok); margin-right: 0.3rem; }
+.tablet-status.warn { color: var(--error); font-weight: 600; }
+.tablet-status.warn::before { content: "●"; margin-right: 0.3rem; }
 dialog.entry { border: none; border-radius: 10px; padding: 1.2rem; width: min(30rem, 94vw); }
 dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .entry-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }

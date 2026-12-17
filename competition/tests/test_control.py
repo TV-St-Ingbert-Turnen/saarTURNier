@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from competition import services
-from competition.models import Competition
+from competition.models import Competition, Team
 from competition.rules import Apparatus, CompetitionState, Gender
 from competition.tests.conftest import make_competition, make_gymnast
 
@@ -441,3 +441,43 @@ def _finish(competition):
     for _ in range(4):
         competition = services.end_rotation(complete_all(competition))
     return competition
+
+
+def test_open_apparatus_show_their_tablet_status(organizer, running_competition):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    panels = {(p.pair_number, p.gender): p for p in running_competition.judges_panels.all()}
+    now = timezone.now()
+    panels[(1, "W")].__class__.objects.filter(pk=panels[(1, "W")].pk).update(tablet_seen=now)
+    panels[(1, "M")].__class__.objects.filter(pk=panels[(1, "M")].pk).update(tablet_seen=now, tablet_unsent=2)
+    panels[(2, "W")].__class__.objects.filter(pk=panels[(2, "W")].pk).update(tablet_seen=now - timedelta(minutes=5))
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert '<p class="tablet-status ok">Tablet verbunden</p>' in content
+    assert "Tablet verbunden, 2 Wertungen noch nicht gesendet" in content
+    assert "Tablet ohne Verbindung seit" in content
+    assert "Tablet noch nicht angemeldet" in content  # the men's vault panel
+
+
+def test_the_control_page_does_not_repeat_the_navigation(organizer, running_competition):
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert content.count(f'href="{reverse("competition:ranking")}"') == 1  # only in the top bar
+
+
+def test_the_start_checklist_links_to_the_fixes_and_adds_hints(organizer, db):
+    competition = make_competition(num_groups=2)
+    services.sync_judges_panels(competition)
+    team = Team.objects.create(competition=competition, name="TV Leer", group=1)
+    content = organizer.get(reverse("competition:control")).content.decode()
+    change = reverse("admin:competition_competition_change", args=[competition.pk])
+    assert f'<a href="{change}#judges_panels-group">' in content
+    assert f'<a href="{reverse("admin:competition_team_change", args=[team.pk])}">TV Leer hat noch keine Turner/innen.</a>' in content
+    assert "Die Zugangsdaten der Kampfgerichte sind noch nicht gedruckt." in content
+    assert "<button type=\"button\" disabled>Wettkampf starten</button>" in content
+
+
+def test_hints_do_not_block_the_start(organizer, ready_competition):
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert "Hinweise (verhindern den Start nicht)" in content  # TV A and TV B have no members yet
+    assert f'action="{reverse("competition:start")}"' in content

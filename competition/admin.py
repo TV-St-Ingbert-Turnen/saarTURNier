@@ -11,16 +11,19 @@ from __future__ import annotations
 
 import json
 
+import segno
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
+from django.db.models import Case, When
 from django.http import Http404, HttpResponseRedirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 
-from competition import rules, services
+from competition import judge_views, rules, services
 from competition.models import (
     Competition,
     Gymnast,
@@ -29,8 +32,17 @@ from competition.models import (
     Routine,
     Team,
 )
-from competition.rules import Apparatus, CompetitionState, RuleViolation, ScoreField
+from competition.rules import Apparatus, CompetitionState, Gender, RuleViolation, ScoreField
 
+
+
+class NoSaveAndAddAnother:
+    """Hide "Sichern und neu hinzufügen": there is one competition at a time, and teams and
+    judges panels are created on the competition page."""
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        context["show_save_and_add_another"] = False
+        return super().render_change_form(request, context, *args, **kwargs)
 
 
 def _editable(competition: Competition | None) -> bool:
@@ -163,18 +175,58 @@ class TeamInline(admin.TabularInline):
         return _in_setup(obj) and super().has_delete_permission(request, obj)
 
 
+class JudgesPanelInlineForm(forms.ModelForm):
+    """The judges of a panel as one text field, so that all panels are filled in on one page."""
+
+    judges = forms.CharField(
+        label="Kampfrichter/innen", required=False,
+        widget=forms.TextInput(attrs={"size": 45, "placeholder": "Namen, durch Komma getrennt"}),
+    )
+
+    class Meta:
+        model = JudgesPanel
+        fields = []
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["judges"].initial = ", ".join(judge.name for judge in self.instance.judges.all())
+
+    def clean_judges(self):
+        names = [name.strip() for name in self.cleaned_data["judges"].split(",") if name.strip()]
+        if not names and not self.instance.competition.is_setup:
+            # Before the start, the start check reports it; afterwards a panel keeps its judges (§2.2).
+            raise forms.ValidationError("Mindestens eine Kampfrichterin oder ein Kampfrichter.")
+        return names
+
+    def save(self, commit=True):
+        panel = super().save(commit)
+        if "judges" in self.changed_data:
+            names = self.cleaned_data["judges"]
+            current = list(panel.judges.all())
+            for judge, name in zip(current, names):
+                if judge.name != name:
+                    judge.name = name
+                    judge.save(update_fields=["name"])
+            for judge in current[len(names):]:
+                judge.delete()
+            Judge.objects.bulk_create(Judge(panel=panel, name=name) for name in names[len(current):])
+        return panel
+
+
 class JudgesPanelInline(admin.TabularInline):
-    """The competition's judges panels, created by the system (§2.2); "Ändern" opens a panel
-    to enter its judges."""
+    """The competition's judges panels, created by the system (§2.2), with their judges
+    editable in place."""
 
     model = JudgesPanel
+    form = JudgesPanelInlineForm
     verbose_name_plural = "Kampfgerichte"
     template = "admin/competition/judgespanel_inline.html"  # adds the print link below the table
-    fields = ["label", "judge_names", "login", "route"]
-    readonly_fields = fields
+    fields = ["label", "judges", "login", "route"]
+    readonly_fields = ["label", "login", "route"]
+    classes = ["no-row-titles"]  # the "Kampfgericht" column names the panel already
     extra = 0
     can_delete = False
-    show_change_link = True
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("competition", "user").prefetch_related("judges")
@@ -183,10 +235,17 @@ class JudgesPanelInline(admin.TabularInline):
     def label(self, obj):
         return obj.label
 
+    def get_fields(self, request, obj=None):
+        if self.has_change_permission(request, obj):
+            return self.fields
+        return ["label", "judge_names", "login", "route"]  # archived: read-only names
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.readonly_fields if self.has_change_permission(request, obj) else self.get_fields(request, obj)
+
     @admin.display(description="Kampfrichter/innen")
     def judge_names(self, obj):
-        names = ", ".join(judge.name for judge in obj.judges.all())
-        return names or format_html('<span class="errornote" style="padding:2px 6px">{}</span>', "noch keine")
+        return ", ".join(judge.name for judge in obj.judges.all())
 
     @admin.display(description="Benutzername")
     def login(self, obj):
@@ -224,17 +283,22 @@ def credentials_response(modeladmin, request, queryset, panels, action: str, can
     except RuleViolation as error:
         modeladmin.message_user(request, str(error), messages.ERROR)
         return None
+    slips = []
+    for panel, password in credentials:
+        link = request.build_absolute_uri(reverse("competition:judge_qr", args=[judge_views.qr_token(panel.user)]))
+        qr = segno.make(link, error="m").svg_inline(scale=3, title=f"Anmeldung {panel.label}")
+        slips.append((panel, password, mark_safe(qr)))  # segno's own SVG; the link holds no markup
     response = TemplateResponse(
         request,
         "admin/competition/credentials.html",
-        {"credentials": credentials, "login_url": request.build_absolute_uri(reverse("competition:judge_login"))},
+        {"credentials": credentials, "slips": slips, "login_url": request.build_absolute_uri(reverse("competition:judge_login"))},
     )
     response["Cache-Control"] = "no-store"
     return response
 
 
 @admin.register(Competition)
-class CompetitionAdmin(admin.ModelAdmin):
+class CompetitionAdmin(NoSaveAndAddAnother, admin.ModelAdmin):
     list_display = ["name", "date", "num_groups", "state"]
     list_filter = ["state"]
     readonly_fields = ["state", "progress", "readiness"]
@@ -333,10 +397,20 @@ class CompetitionAdmin(admin.ModelAdmin):
     def readiness(self, obj):
         if not obj.is_setup:
             return "Der Wettkampf wurde gestartet."
-        problems = services.setup_problems(obj)
-        if not problems:
-            return "Ja"
-        return format_html("<ul>{}</ul>", format_html_join("", "<li>{}</li>", ((p,) for p in problems)))
+        items = services.setup_checklist(obj)
+        blocking = [item for item in items if item.blocking]
+        hints = [item for item in items if not item.blocking]
+        parts = [format_html("<p>{}</p>", "Noch nicht: " if blocking else "Ja, der Wettkampf kann starten.")]
+        for title, group in (("", blocking), ("Hinweise", hints)):
+            if not group:
+                continue
+            if title:
+                parts.append(format_html("<p>{}:</p>", title))
+            parts.append(format_html(
+                '<ul class="checklist">{}</ul>',
+                format_html_join("", '<li><a href="{}">{}</a></li>', ((item.url, item.text) for item in group)),
+            ))
+        return mark_safe("".join(parts))  # every part was built and escaped by format_html
 
     @admin.action(description="Mannschaften automatisch auf Riegen verteilen")
     def distribute_teams(self, request, queryset):
@@ -395,7 +469,16 @@ class GymnastInline(admin.TabularInline):
     form = GymnastInlineForm
     fields = ["name", "gender", "move_to", "add_routine"]
     readonly_fields = ["add_routine"]
-    extra = 0
+    classes = ["no-row-titles"]  # the name is in the first field already (base_site.html)
+
+    def get_extra(self, request, obj=None, **kwargs):
+        # Several empty rows while teams are being entered; unused rows are ignored.
+        return 5 if obj is not None and obj.competition.is_setup else 1
+
+    def get_queryset(self, request):
+        # Women first, then men, as in the results (§9.2)
+        women_first = Case(When(gender=Gender.WOMEN.value, then=0), default=1)
+        return super().get_queryset(request).order_by(women_first, "name")
 
     def get_formset(self, request, obj=None, **kwargs):
         teams = Team.objects.filter(competition=obj.competition) if obj else Team.objects.none()
@@ -419,7 +502,7 @@ class GymnastInline(admin.TabularInline):
 
 
 @admin.register(Team)
-class TeamAdmin(CurrentCompetitionMixin, admin.ModelAdmin):
+class TeamAdmin(NoSaveAndAddAnother, CurrentCompetitionMixin, admin.ModelAdmin):
     list_display = ["name", "group", "competition"]
     list_filter = [competition_filter("competition"), "group"]
     search_fields = ["name"]
@@ -462,7 +545,7 @@ class JudgeInline(admin.TabularInline):
 
 
 @admin.register(JudgesPanel)
-class JudgesPanelAdmin(admin.ModelAdmin):
+class JudgesPanelAdmin(NoSaveAndAddAnother, admin.ModelAdmin):
     """The system creates and deletes judges panels (§2.2); organizers enter the judges."""
 
     list_display = ["label", "competition", "judge_names", "login"]
