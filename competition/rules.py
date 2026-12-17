@@ -380,13 +380,19 @@ def parse_score(text: str, score_field: ScoreField) -> int:
     return int(value * SCORE_SCALE)
 
 
+# Also the messages of the routine model's database constraints, which check the same ranges.
+DIFFICULTY_NEGATIVE = "D darf nicht negativ sein."
+EXECUTION_OUT_OF_RANGE = "E muss zwischen 0 und 10 liegen."
+NEUTRAL_NEGATIVE = "Neutrale Abzüge dürfen nicht negativ sein."
+
+
 def check_scores(difficulty: int, execution: int, neutral: int) -> None:
     if difficulty < 0:
-        raise RuleViolation("D darf nicht negativ sein.")
+        raise RuleViolation(DIFFICULTY_NEGATIVE)
     if not 0 <= execution <= MAX_EXECUTION:
-        raise RuleViolation("E muss zwischen 0 und 10 liegen.")
+        raise RuleViolation(EXECUTION_OUT_OF_RANGE)
     if neutral < 0:
-        raise RuleViolation("Neutrale Abzüge dürfen nicht negativ sein.")
+        raise RuleViolation(NEUTRAL_NEGATIVE)
 
 
 def routine_total(difficulty: int, execution: int, neutral: int) -> int:

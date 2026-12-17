@@ -205,6 +205,16 @@ def test_the_fourth_routine_is_rejected(judge, running_competition):
     assert response.status_code == 422 and "bereits 3 Übungen" in data["error"]
 
 
+def test_score_errors_are_readable_and_reported_once(judge, running_competition):
+    response, data = submit(judge, gymnast=gymnast_on_floor(running_competition).pk, e="10.5", d="-1")
+    assert data["error"] == "D darf nicht negativ sein. E muss zwischen 0 und 10 liegen."
+    for _ in range(3):
+        submit(judge, gymnast=gymnast_on_floor(running_competition).pk)
+    # A 4th routine with an invalid score: both problems, in words (not a database constraint name).
+    response, data = submit(judge, gymnast=gymnast_on_floor(running_competition).pk, e="10.5")
+    assert data["error"] == "Die Mannschaft hat an Boden (weiblich) bereits 3 Übungen. E muss zwischen 0 und 10 liegen."
+
+
 def test_a_used_routine_id_cannot_take_over_another_routine(judge, running_competition):
     first = gymnast_on_floor(running_competition)
     _, data = submit(judge, gymnast=first.pk)

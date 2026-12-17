@@ -321,11 +321,22 @@ class Routine(models.Model):
                 name="one_routine_per_gymnast_and_apparatus",
                 violation_error_message="Diese Person hat an diesem Gerät bereits eine Übung.",
             ),
-            models.CheckConstraint(condition=Q(difficulty__gte=0), name="difficulty_not_negative"),
+            # The score ranges of rules.check_scores; full_clean() reports them with these messages.
             models.CheckConstraint(
-                condition=Q(execution__gte=0, execution__lte=rules.MAX_EXECUTION), name="execution_in_range"
+                condition=Q(difficulty__gte=0),
+                name="difficulty_not_negative",
+                violation_error_message=rules.DIFFICULTY_NEGATIVE,
             ),
-            models.CheckConstraint(condition=Q(neutral__gte=0), name="neutral_not_negative"),
+            models.CheckConstraint(
+                condition=Q(execution__gte=0, execution__lte=rules.MAX_EXECUTION),
+                name="execution_in_range",
+                violation_error_message=rules.EXECUTION_OUT_OF_RANGE,
+            ),
+            models.CheckConstraint(
+                condition=Q(neutral__gte=0),
+                name="neutral_not_negative",
+                violation_error_message=rules.NEUTRAL_NEGATIVE,
+            ),
         ]
 
     def __str__(self) -> str:
@@ -354,11 +365,11 @@ class Routine(models.Model):
             .exclude(pk=self.pk)
             .values_list("gymnast_id", flat=True)
         )
+        # The score ranges are checked by the constraints (see Meta), so that an invalid score
+        # is reported even when the routine itself is not allowed.
         try:
             rules.check_routine_allowed(
                 Apparatus(self.apparatus), self.gymnast_id, Gender(self.gymnast.gender), existing
             )
-            if None not in (self.difficulty, self.execution, self.neutral):
-                rules.check_scores(self.difficulty, self.execution, self.neutral)
         except RuleViolation as error:
             raise ValidationError(str(error)) from None
