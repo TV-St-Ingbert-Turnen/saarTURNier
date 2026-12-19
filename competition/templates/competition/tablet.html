@@ -27,11 +27,17 @@
 {# Refreshed every 4 seconds (§10). The poll also runs while the entry dialog is open (tablet.js skips the swap), #}
 {# so that the connection status here and the tablet status on /steuerung/ stay right. #}
 {# "refresh": tablet.js asks for the page at once when the last queued score has been sent. #}
+{# Shown by tablet.js when a new rotation starts, until a judge confirms it; outside the refreshed part. #}
+<div id="rotation-notice" class="rotation-notice" role="status" hidden>
+  <p></p>
+  <button type="button" class="big">Verstanden</button>
+</div>
 <div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s, refresh"
      hx-vals='js:{unsent: window.saarTablet ? saarTablet.unsent() : ""}'
      hx-select="#live" hx-swap="outerHTML"
      data-rotation="{{ view.rotation|default:'' }}" data-apparatus="{{ view.apparatus.value|default:'' }}"
-     data-editable="{{ view.editable|yesno:'1,' }}" data-max="{{ view.max_routines }}">
+     data-editable="{{ view.editable|yesno:'1,' }}" data-max="{{ view.max_routines }}"
+     data-label="{{ view.apparatus.label|default:'' }}" data-group="{{ view.group|default:'' }}">
 
   {% if not view.rotation %}
     <section class="card notice">
@@ -75,7 +81,7 @@
                     data-routine="{{ gymnast.routine_id }}" data-d="{{ gymnast.d }}" data-e="{{ gymnast.e }}" data-nd="{{ gymnast.nd }}"
                     {% if not view.editable or gymnast.blocked %}disabled{% endif %}>
               <span class="name">{{ gymnast.name }}</span>
-              <span class="score">{% if gymnast.total %}{{ gymnast.total }}{% elif gymnast.blocked %}Limit erreicht{% else %}–{% endif %}</span>
+              <span class="score">{% if gymnast.total %}{{ gymnast.total }}{% elif gymnast.blocked %}Limit erreicht{% else %}–<span class="visually-hidden"> (noch keine Wertung)</span>{% endif %}</span>
             </button>
           {% empty %}
             <p class="muted">Keine Turner/innen für dieses Gerät.</p>
@@ -129,13 +135,24 @@
       <label>E<input name="e" inputmode="decimal" placeholder="0" enterkeyhint="done"></label>
       <label>ND<input name="nd" inputmode="decimal" placeholder="0" enterkeyhint="done"></label>
     </div>
-    <p class="entry-total">Gesamt <output id="entry-total">–</output></p>
-    <p id="entry-error" class="cell-error" role="alert"></p>
+    {# The total is the largest number here: it is the check against a missing comma ("54" for "5,4"). #}
+    <p class="entry-total"><span>Gesamt</span> <output id="entry-total">–</output></p>
+    <p id="entry-error" class="entry-error" role="alert"></p>
     <div class="entry-buttons">
       <button type="submit" value="save" class="primary big">Speichern</button>
       <button type="button" id="entry-delete" class="danger">Übung löschen</button>
       <button type="button" id="entry-cancel">Abbrechen</button>
     </div>
   </form>
+</dialog>
+
+{# Questions before deleting, completing and logging out (tablet.js), with large buttons. #}
+<dialog id="ask" class="entry ask" aria-labelledby="ask-title">
+  <h2 id="ask-title"></h2>
+  <div id="ask-body"></div>
+  <div class="entry-buttons">
+    <button type="button" id="ask-yes" class="primary big"></button>
+    <button type="button" id="ask-no" class="big">Abbrechen</button>
+  </div>
 </dialog>
 {% endblock %}

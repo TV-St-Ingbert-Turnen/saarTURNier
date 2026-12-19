@@ -85,6 +85,8 @@ def test_a_wrong_password_is_named_as_such(client, running_competition):
     panel = panel_for(running_competition, 1, Gender.WOMEN)
     content = login(client, panel.user.username, "falsch").content.decode()
     assert "Benutzername oder Passwort stimmt nicht" in content
+    # Generated logins are typed on a tablet keyboard: no autocorrect, and the password can be shown.
+    assert 'autocorrect="off" spellcheck="false"' in content and "Passwort anzeigen" in content
 
 
 def test_visitors_and_organizers_are_sent_to_the_judge_login(client, running_competition):
@@ -123,6 +125,11 @@ def test_tablet_shows_the_apparatus_teams_and_gymnasts_of_the_panels_gender(judg
     # Completing is outlined, apart from "Speichern", and says why it may be blocked.
     assert 'id="complete-button" class="big outline"' in content
     assert "sobald alle Wertungen gesendet sind" in content
+    # "–" is spoken as text; questions come in the tablet's own dialog (large buttons);
+    # tablet.js names apparatus and group when a new rotation starts.
+    assert '–<span class="visually-hidden"> (noch keine Wertung)</span>' in content
+    assert '<dialog id="ask"' in content and 'id="rotation-notice"' in content
+    assert 'data-label="Boden (weiblich)" data-group="1"' in content
     # Unsent scores are listed below the teams, so the gymnast buttons never move.
     assert content.index('data-gymnast="') < content.index('id="outbox"') < content.index('id="complete-form"')
 

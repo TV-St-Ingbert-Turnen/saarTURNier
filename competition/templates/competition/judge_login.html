@@ -15,11 +15,13 @@
     {% csrf_token %}
     {% if form.non_field_errors %}<ul class="messages">{% for error in form.non_field_errors %}<li class="error">{{ error }}</li>{% endfor %}</ul>{% endif %}
     <label class="field">Benutzername
-      <input name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" required autofocus>
+      <input name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
     </label>
     <label class="field">Passwort
-      <input type="password" name="password" autocomplete="current-password" required>
+      <input type="password" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
     </label>
+    {# Typing a generated password on a tablet keyboard: let the judges see what they typed. #}
+    <label class="show-password"><input type="checkbox" onchange="this.form.password.type = this.checked ? 'text' : 'password'"> Passwort anzeigen</label>
     <input type="hidden" name="next" value="{{ next }}">
     <button type="submit" class="primary big">Anmelden</button>
   </form>

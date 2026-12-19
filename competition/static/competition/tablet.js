@@ -71,21 +71,32 @@
     send();
   }
 
+  // The score on a tile; symbols get a spoken text for screen readers ("–": no score yet).
+  function setScore(button, shown, spoken) {
+    const score = button.querySelector(".score");
+    score.textContent = shown;
+    if (spoken) {
+      const hidden = document.createElement("span");
+      hidden.className = "visually-hidden";
+      hidden.textContent = ` (${spoken})`;
+      score.append(hidden);
+    }
+  }
+
   // Show a score the server accepted on its tile at once; the refresh that follows brings
   // the rest (team count, the limit), but may be held back while the entry dialog is open.
   function showSaved(item, data) {
     const live = document.getElementById("live");
     const button = document.getElementById("gymnast-" + item.gymnast);
     if (!button || !live || live.dataset.apparatus !== item.apparatus) return;
-    const score = button.querySelector(".score");
     if (item.op === "delete") {
       Object.assign(button.dataset, { routine: "", d: "", e: "", nd: "" });
       button.classList.remove("scored");
-      score.textContent = "–";
+      setScore(button, "–", "noch keine Wertung");
     } else {
       Object.assign(button.dataset, { routine: data.id || item.id, d: comma(item.d), e: comma(item.e), nd: comma(item.nd) });
       button.classList.add("scored");
-      score.textContent = comma(data.total);
+      setScore(button, comma(data.total));
     }
   }
 
@@ -201,10 +212,10 @@
       button.classList.toggle("pending", Boolean(item));
       button.classList.toggle("rejected", Boolean(refused));
       if (item) {
-        button.querySelector(".score").textContent =
-          item.op === "delete" ? "wird gelöscht" : comma(window.saarScores.totalText(item.d, item.e, item.nd));
+        if (item.op === "delete") setScore(button, "wird gelöscht");
+        else setScore(button, comma(window.saarScores.totalText(item.d, item.e, item.nd)), "wird gesendet");
       } else if (refused) {
-        button.querySelector(".score").textContent = "abgelehnt";
+        setScore(button, "abgelehnt");
       }
     }
     const complete = document.getElementById("complete-button");
@@ -287,7 +298,7 @@
     dialog.dataset.id = button.dataset.routine || (queued && queued.id) || uuid4();
     document.getElementById("entry-name").textContent = button.dataset.name;
     document.getElementById("entry-team").textContent = button.dataset.team;
-    document.getElementById("entry-error").textContent = refused ? `Nicht gespeichert: ${refused.error}` : "";
+    showError(refused ? { message: `Nicht gespeichert: ${refused.error}` } : null);
     document.getElementById("entry-delete").hidden = !exists;
     const f = fields();
     f.d.value = comma(source.d);
@@ -314,14 +325,36 @@
     };
   }
 
+  // The first problem with the input: which field, and what to do about it. Empty counts as 0 (§5.1).
+  const FIELD_NAMES = { d: "D", e: "E", nd: "ND" };
+
   function check(item) {
     const parse = window.saarScores.parse;
-    if (!item.d && !item.e && !item.nd) return "Bitte mindestens einen Wert eingeben (D, E oder ND).";  // empty counts as 0
-    if ([item.d, item.e, item.nd].some((value) => value && Number.isNaN(parse(value)))) {
-      return "Bitte Zahlen mit höchstens 2 Nachkommastellen eingeben.";
+    if (!item.d && !item.e && !item.nd) {
+      return { field: "d", message: "Bitte mindestens einen Wert eingeben (D, E oder ND)." };
     }
-    if (item.e && parse(item.e) > 10000) return "E darf höchstens 10 sein.";
-    return "";
+    for (const name of ["d", "e", "nd"]) {
+      const value = item[name];
+      if (!value) continue;
+      if (value.startsWith("-")) return { field: name, message: `${FIELD_NAMES[name]} darf nicht negativ sein.` };
+      if (Number.isNaN(parse(value))) {
+        return { field: name, message: `${FIELD_NAMES[name]}: bitte eine Zahl mit höchstens 2 Nachkommastellen eingeben, z. B. 8,25.` };
+      }
+    }
+    if (item.e && parse(item.e) > 10000) return { field: "e", message: "E darf höchstens 10 sein." };
+    return null;
+  }
+
+  // The message under the fields, and the field at fault marked (red border, aria-invalid).
+  function showError(problem) {
+    document.getElementById("entry-error").textContent = problem ? problem.message : "";
+    for (const [name, input] of Object.entries(fields())) {
+      const wrong = Boolean(problem && problem.field === name);
+      input.classList.toggle("invalid", wrong);
+      if (wrong) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    }
+    if (problem && problem.field) fields()[problem.field].focus();
   }
 
   // A new entry for the gymnast replaces the rejected one in the list.
@@ -330,21 +363,30 @@
   }
 
   if (form) {
-    form.addEventListener("input", updateTotal);
+    form.addEventListener("input", function () {
+      updateTotal();
+      if (document.getElementById("entry-error").textContent) showError(null);
+    });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       const item = submission("save");
       const problem = check(item);
       if (problem) {
-        document.getElementById("entry-error").textContent = problem;
+        showError(problem);
         return;
       }
       dialog.close();
       dismissRejected(item);
       enqueue(item);
     });
-    document.getElementById("entry-delete").addEventListener("click", function () {
-      if (!window.confirm(`Übung von ${dialog.dataset.name} löschen?`)) return;
+    document.getElementById("entry-delete").addEventListener("click", async function () {
+      const yes = await ask({
+        title: `Übung von ${dialog.dataset.name} löschen?`,
+        lines: [`${dialog.dataset.team} · ${document.getElementById("live").dataset.label || ""}`],
+        yes: "Übung löschen",
+        danger: true,
+      });
+      if (!yes) return;
       dialog.close();
       const item = submission("delete");
       dismissRejected(item);
@@ -365,6 +407,65 @@
     if (button && !button.disabled) openEntry(button);
   });
 
+  // --- Questions -----------------------------------------------------------------------
+  // The tablet's own dialog with large buttons, instead of the browser's confirm(): those are
+  // small, and a browser may suppress them after a few, so that the action silently fails.
+
+  const askDialog = document.getElementById("ask");
+
+  function ask({ title, lines = [], body = null, after = "", yes, danger = false }) {
+    if (!askDialog) return Promise.resolve(window.confirm([title, ...lines].join("\n\n")));
+    document.getElementById("ask-title").textContent = title;
+    const content = document.getElementById("ask-body");
+    content.replaceChildren(...lines.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
+    if (body) content.append(body);
+    if (after) content.append(Object.assign(document.createElement("p"), { textContent: after }));
+    const yesButton = document.getElementById("ask-yes");
+    yesButton.textContent = yes;
+    yesButton.className = danger ? "big danger-solid" : "primary big";
+    return new Promise(function (resolve) {
+      function done(answer) {
+        askDialog.removeEventListener("close", onClose);
+        yesButton.onclick = null;
+        document.getElementById("ask-no").onclick = null;
+        if (askDialog.open) askDialog.close();
+        resolve(answer);
+      }
+      function onClose() { done(false); }  // Esc
+      yesButton.onclick = () => done(true);
+      document.getElementById("ask-no").onclick = () => done(false);
+      askDialog.addEventListener("close", onClose);
+      askDialog.showModal();
+      document.getElementById("ask-no").focus();  // the safe answer first
+    });
+  }
+
+  // Before completing: per team the number of routines and who has no score yet, so that a
+  // forgotten gymnast is noticed without remembering (§6.1).
+  function completeOverview() {
+    const list = document.createElement("ul");
+    list.className = "overview";
+    const live = document.getElementById("live");
+    const max = Number(live.dataset.max || 3);
+    for (const card of document.querySelectorAll(".team-card")) {
+      const tiles = [...card.querySelectorAll("button.gymnast")];
+      const scored = tiles.filter((tile) => tile.classList.contains("scored"));
+      const item = document.createElement("li");
+      const name = document.createElement("strong");
+      name.textContent = card.querySelector("h2").textContent;
+      item.append(name, ` – ${scored.length} von ${max} Übungen`);
+      const missing = tiles.filter((tile) => !tile.classList.contains("scored")).map((tile) => tile.dataset.name);
+      if (scored.length < max && missing.length) {
+        const rest = document.createElement("span");
+        rest.className = "missing";
+        rest.textContent = `ohne Wertung: ${missing.join(", ")}`;
+        item.append(rest);
+      }
+      list.append(item);
+    }
+    return list;
+  }
+
   // J1: the total number of routines, so that a forgotten gymnast is noticed before completing.
   function completeQuestion(data) {
     const count = Number(data.routines || 0);
@@ -384,18 +485,27 @@
     return question;
   }
 
-  document.addEventListener("submit", function (event) {
-    if (event.target.id === "logout-form") {
-      if (!window.confirm(logoutQuestion(load(QUEUE_KEY).length))) event.preventDefault();
+  // Logging out and completing ask first; form.submit() then sends without asking again.
+  document.addEventListener("submit", async function (event) {
+    const target = event.target;
+    if (target.id === "logout-form") {
+      event.preventDefault();
+      const [title, ...lines] = logoutQuestion(load(QUEUE_KEY).length).split("\n\n");
+      if (await ask({ title: title.split("? ")[0] + "?", lines: [title.split("? ")[1], ...lines], yes: "Abmelden" })) target.submit();
       return;
     }
-    if (event.target.id !== "complete-form") return;
-    if (load(QUEUE_KEY).length > 0) {
-      event.preventDefault();
-      window.alert("Es sind noch Wertungen nicht gesendet. Bitte warten, bis die Verbindung wieder steht.");
-    } else if (!window.confirm(completeQuestion(event.target.dataset))) {
-      event.preventDefault();
-    }
+    if (target.id !== "complete-form") return;
+    event.preventDefault();
+    if (load(QUEUE_KEY).length > 0) return;  // the button is disabled then; the line below it says why
+    const count = Number(target.dataset.routines || 0);
+    const yes = await ask({
+      title: `${target.dataset.label || "Gerät"} abschließen?`,
+      lines: [`In diesem Durchgang ${count === 1 ? "ist 1 Übung" : `sind ${count} Übungen`} gewertet.`],
+      body: completeOverview(),
+      after: "Danach kann nur noch die Wettkampfleitung Wertungen ändern.",
+      yes: "Abschließen",
+    });
+    if (yes) target.submit();
   });
 
   // --- Refresh and connection -------------------------------------------------------
@@ -428,12 +538,32 @@
     return live ? live.dataset.rotation + ":" + live.dataset.apparatus : "";
   }
   let shownPlace = null;
+
+  // A new rotation: with 1–2 groups the panel moves to another apparatus, so say so plainly
+  // until a judge confirms it.
+  function announceRotation() {
+    const live = document.getElementById("live");
+    const notice = document.getElementById("rotation-notice");
+    if (!live || !notice || !live.dataset.rotation) return;
+    const where = live.dataset.label
+      ? `${live.dataset.label}, Riege ${live.dataset.group}`
+      : "Pause für Ihr Kampfgericht";
+    notice.querySelector("p").textContent = `Durchgang ${live.dataset.rotation} hat begonnen: ${where}.`;
+    notice.hidden = false;
+  }
+
   document.addEventListener("htmx:afterSwap", function () {
     if (place() !== shownPlace) {
       document.querySelectorAll("main > .messages").forEach((element) => element.remove());
+      const before = (shownPlace || "").split(":")[0];
+      const now = place().split(":")[0];
+      if (before && now && before !== now) announceRotation();
       shownPlace = place();
     }
     render();
+  });
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("#rotation-notice button")) document.getElementById("rotation-notice").hidden = true;
   });
 
   window.addEventListener("online", send);

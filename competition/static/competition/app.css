@@ -203,7 +203,7 @@ button.gymnast.pending { background: var(--open-bg); border-color: var(--open); 
 button.gymnast.pending .score { color: var(--open); font-weight: 700; }
 /* The arrow marks a score on its way; in the corner, so the button keeps its size */
 button.gymnast.pending { position: relative; }
-button.gymnast.pending::after { content: "⇡"; position: absolute; top: 0.15rem; right: 0.4rem; font-size: 0.8rem; line-height: 1; color: var(--open); }
+button.gymnast.pending::after { content: "⇡" / ""; position: absolute; top: 0.15rem; right: 0.4rem; font-size: 0.8rem; line-height: 1; color: var(--open); }
 button.gymnast.rejected { background: var(--error-bg); border-color: var(--error); }
 button.gymnast.rejected .score { color: var(--error); font-weight: 700; }
 /* Tiles that cannot be tapped (apparatus completed, limit reached): flat, but at full contrast */
@@ -238,8 +238,26 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .entry-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .entry-fields label { font-weight: 700; }
 .entry-fields input { display: block; width: 100%; font: inherit; font-size: 1.6rem; text-align: right; padding: 0.5rem; margin-top: 0.2rem; border: 1px solid var(--border); border-radius: 6px; }
-.entry-total { font-size: 1.3rem; text-align: right; }
-.entry-total output { font-weight: 700; margin-left: 0.5rem; }
+.entry-total { display: flex; justify-content: flex-end; align-items: baseline; gap: 0.8rem; margin: 0.8rem 0; }
+.entry-total span { font-size: 1.1rem; color: var(--muted); }
+.entry-total output { font-size: 2.4rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.entry-error { margin: 0 0 0.8rem; color: var(--error); font-size: 1.05rem; font-weight: 600; }
+.entry-error:empty { display: none; }
+.entry-fields input.invalid { border: 2px solid var(--error); }
+/* Questions (tablet.js ask()): large buttons, the overview before completing */
+dialog.ask h2 { font-size: 1.3rem; }
+dialog.ask p { font-size: 1.05rem; }
+.overview { padding-left: 1.2rem; margin: 0.4rem 0 0.8rem; }
+.overview li { margin-bottom: 0.4rem; }
+.overview .missing { display: block; color: var(--error); }
+button.danger-solid { background: var(--error); border-color: var(--error); color: #fff; font-weight: 600; }
+html[data-theme="dark"] button.danger-solid { color: #1e2229; }  /* the light red of dark mode needs dark text */
+/* A new rotation started: plain and large, until a judge confirms it */
+.rotation-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem;
+  margin: 0 0 1rem; padding: 0.8rem 1rem; border: 2px solid var(--open); border-radius: 8px; background: var(--open-bg); color: var(--text); }
+.rotation-notice p { margin: 0; font-size: 1.2rem; font-weight: 700; }
+.show-password { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin: -0.3rem 0 0.8rem; }
+.show-password input { width: 1.3rem; height: 1.3rem; }
 .entry-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
 /* Public views */
