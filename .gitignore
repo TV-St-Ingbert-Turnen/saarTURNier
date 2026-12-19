@@ -25,3 +25,6 @@ media/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local design critique reports (impeccable)
+.impeccable/
