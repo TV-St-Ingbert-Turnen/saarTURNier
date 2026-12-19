@@ -4,7 +4,9 @@
 // first, retrying until the server answers. The server treats each submission as
 // "this is the score of this gymnast on this apparatus", so a submission that arrives
 // twice changes nothing. Submissions the server rejects (e.g. the apparatus was closed
-// meanwhile) are kept in a list of rejected scores for the judges to see.
+// meanwhile) are kept in a list of rejected scores for the judges to see, and their
+// tiles are marked; tapping such a tile opens the rejected values again.
+// Scores are shown with a decimal comma, as judges type them; both are accepted.
 // Needs scores.js and htmx.
 (function () {
   "use strict";
@@ -21,6 +23,20 @@
   let lastContact = Date.now();
   let sending = false;
   let loggedOut = false;
+  let skippedSwap = false;  // a refresh arrived while the entry dialog was open
+
+  function comma(text) {
+    return String(text ?? "").replace(".", ",");
+  }
+
+  function sameScore(a, b) {
+    return a.gymnast === b.gymnast && a.apparatus === b.apparatus;
+  }
+
+  function refreshNow() {
+    const live = document.getElementById("live");
+    if (live && window.htmx) window.htmx.trigger(live, "refresh");
+  }
 
   // --- Storage ----------------------------------------------------------------
 
@@ -55,9 +71,28 @@
     send();
   }
 
+  // Show a score the server accepted on its tile at once; the refresh that follows brings
+  // the rest (team count, the limit), but may be held back while the entry dialog is open.
+  function showSaved(item, data) {
+    const live = document.getElementById("live");
+    const button = document.getElementById("gymnast-" + item.gymnast);
+    if (!button || !live || live.dataset.apparatus !== item.apparatus) return;
+    const score = button.querySelector(".score");
+    if (item.op === "delete") {
+      Object.assign(button.dataset, { routine: "", d: "", e: "", nd: "" });
+      button.classList.remove("scored");
+      score.textContent = "–";
+    } else {
+      Object.assign(button.dataset, { routine: data.id || item.id, d: comma(item.d), e: comma(item.e), nd: comma(item.nd) });
+      button.classList.add("scored");
+      score.textContent = comma(data.total);
+    }
+  }
+
   async function send() {
     if (sending || loggedOut) return;
     sending = true;
+    let sent = false;
     try {
       for (;;) {
         const queue = load(QUEUE_KEY);
@@ -80,15 +115,18 @@
         }
         if (response.status >= 500) break; // server trouble: try again later
         lastContact = Date.now();
-        if (!response.ok) {
-          let message = "Nicht gespeichert.";
-          try {
-            message = (await response.json()).error || message;
-          } catch (error) { /* keep the default message */ }
+        let data = {};
+        try {
+          data = await response.json();
+        } catch (error) { /* no details */ }
+        if (response.ok) {
+          showSaved(item, data);
+        } else {
           const failed = load(FAILED_KEY);
-          failed.push(Object.assign({}, item, { error: message }));
+          failed.push(Object.assign({}, item, { error: data.error || "Nicht gespeichert." }));
           store(FAILED_KEY, failed);
         }
+        sent = true;
         const rest = load(QUEUE_KEY);
         rest.shift();
         store(QUEUE_KEY, rest);
@@ -97,13 +135,14 @@
     } finally {
       sending = false;
       render();
+      if (sent && load(QUEUE_KEY).length === 0) refreshNow();
     }
   }
 
   // --- Display ------------------------------------------------------------------
 
   function describe(item) {
-    const what = item.op === "delete" ? "löschen" : `D ${item.d} · E ${item.e} · ND ${item.nd || "0"}`;
+    const what = item.op === "delete" ? "löschen" : `D ${comma(item.d || "0")} · E ${comma(item.e || "0")} · ND ${comma(item.nd || "0")}`;
     return `${item.name} (${item.team}): ${what}`;
   }
 
@@ -150,20 +189,45 @@
       }
     }
 
-    // Show scores that are still on their way on the gymnast buttons.
-    const pending = new Map(queue.map((item) => [item.gymnast + ":" + item.apparatus, item]));
+    // Show scores that are still on their way, and rejected ones, on the gymnast buttons.
+    const key = (item) => item.gymnast + ":" + item.apparatus;
+    const pending = new Map(queue.map((item) => [key(item), item]));
+    const rejected = new Map(failed.map((item) => [key(item), item]));
     const live = document.getElementById("live");
     for (const button of document.querySelectorAll("button.gymnast")) {
-      const item = pending.get(button.dataset.gymnast + ":" + (live && live.dataset.apparatus));
+      const id = button.dataset.gymnast + ":" + (live && live.dataset.apparatus);
+      const item = pending.get(id);
+      const refused = !item && rejected.get(id);
       button.classList.toggle("pending", Boolean(item));
+      button.classList.toggle("rejected", Boolean(refused));
       if (item) {
         button.querySelector(".score").textContent =
-          item.op === "delete" ? "wird gelöscht" : window.saarScores.totalText(item.d, item.e, item.nd);
+          item.op === "delete" ? "wird gelöscht" : comma(window.saarScores.totalText(item.d, item.e, item.nd));
+      } else if (refused) {
+        button.querySelector(".score").textContent = "abgelehnt";
       }
     }
-    const complete = document.querySelector("#complete-form button");
+    const complete = document.getElementById("complete-button");
     if (complete) complete.disabled = queue.length > 0;
+    const blocked = document.getElementById("complete-blocked");
+    if (blocked) blocked.hidden = queue.length === 0;
     updateConnection();
+  }
+
+  // The pill changes every second while offline. Screen readers hear only when the state
+  // changes, from a hidden status line, not every second.
+  const ANNOUNCE = {
+    offline: "Keine Verbindung. Die Wertungen bleiben auf dem Tablet und werden später gesendet.",
+    online: "Verbindung wieder da.",
+    loggedOut: "Abgemeldet. Bitte neu anmelden.",
+  };
+  let announced = "online";
+
+  function announce(state) {
+    if (state === announced) return;
+    announced = state;
+    const element = document.getElementById("connection-announce");
+    if (element) element.textContent = ANNOUNCE[state];
   }
 
   function updateConnection() {
@@ -174,17 +238,21 @@
     element.className = "connection";
     if (loggedOut) {
       element.classList.add("bad");
-      element.innerHTML = "";
-      const link = document.createElement("a");
-      link.href = LOGIN_URL + "?next=" + encodeURIComponent(location.pathname);
-      link.textContent = "Abgemeldet – bitte neu anmelden";
-      element.append(link);
+      if (!element.querySelector("a")) {  // keep the link (and its focus) while nothing changes
+        const link = document.createElement("a");
+        link.href = LOGIN_URL + "?next=" + encodeURIComponent(location.pathname);
+        link.textContent = "Abgemeldet – bitte neu anmelden";
+        element.replaceChildren(link);
+      }
+      announce("loggedOut");
     } else if (Date.now() - lastContact > WARN_AFTER_MS) {
       element.classList.add("bad");
       element.textContent = `Keine Verbindung seit ${seconds} s` + (pending ? ` · ${pending} nicht gesendet` : "");
+      announce("offline");
     } else {
       element.classList.add(pending ? "busy" : "ok");
       element.textContent = pending ? `Verbunden · sende ${pending}` : "Verbunden";
+      announce("online");
     }
   }
 
@@ -200,15 +268,16 @@
   function updateTotal() {
     const f = fields();
     document.getElementById("entry-total").value =
-      window.saarScores.totalText(f.d.value, f.e.value, f.nd.value) || "–";
+      comma(window.saarScores.totalText(f.d.value, f.e.value, f.nd.value)) || "–";
   }
 
   function openEntry(button) {
     const live = document.getElementById("live");
-    const queued = load(QUEUE_KEY).filter(
-      (item) => item.gymnast === button.dataset.gymnast && item.apparatus === live.dataset.apparatus
-    ).pop();
-    const source = queued && queued.op === "save" ? queued : button.dataset;
+    const target = { gymnast: button.dataset.gymnast, apparatus: live.dataset.apparatus };
+    const queued = load(QUEUE_KEY).filter((item) => sameScore(item, target)).pop();
+    // A rejected score opens with its values, so the judges can check and send it again.
+    const refused = !queued && load(FAILED_KEY).filter((item) => sameScore(item, target) && item.op === "save").pop();
+    const source = queued && queued.op === "save" ? queued : refused || button.dataset;
     const exists = Boolean(button.dataset.routine) || (queued && queued.op === "save");
     dialog.dataset.gymnast = button.dataset.gymnast;
     dialog.dataset.name = button.dataset.name;
@@ -218,12 +287,12 @@
     dialog.dataset.id = button.dataset.routine || (queued && queued.id) || uuid4();
     document.getElementById("entry-name").textContent = button.dataset.name;
     document.getElementById("entry-team").textContent = button.dataset.team;
-    document.getElementById("entry-error").textContent = "";
+    document.getElementById("entry-error").textContent = refused ? `Nicht gespeichert: ${refused.error}` : "";
     document.getElementById("entry-delete").hidden = !exists;
     const f = fields();
-    f.d.value = source.d || "";
-    f.e.value = source.e || "";
-    f.nd.value = source.nd && source.nd !== "0.00" ? source.nd : "";
+    f.d.value = comma(source.d);
+    f.e.value = comma(source.e);
+    f.nd.value = source.nd && source.nd !== "0,00" ? comma(source.nd) : "";
     updateTotal();
     dialog.showModal();
     f.d.focus();
@@ -255,6 +324,11 @@
     return "";
   }
 
+  // A new entry for the gymnast replaces the rejected one in the list.
+  function dismissRejected(item) {
+    store(FAILED_KEY, load(FAILED_KEY).filter((failed) => !sameScore(failed, item)));
+  }
+
   if (form) {
     form.addEventListener("input", updateTotal);
     form.addEventListener("submit", function (event) {
@@ -266,14 +340,24 @@
         return;
       }
       dialog.close();
+      dismissRejected(item);
       enqueue(item);
     });
     document.getElementById("entry-delete").addEventListener("click", function () {
       if (!window.confirm(`Übung von ${dialog.dataset.name} löschen?`)) return;
       dialog.close();
-      enqueue(submission("delete"));
+      const item = submission("delete");
+      dismissRejected(item);
+      enqueue(item);
     });
     document.getElementById("entry-cancel").addEventListener("click", () => dialog.close());
+    // Catch up on a refresh that was held back while the dialog was open.
+    dialog.addEventListener("close", function () {
+      if (skippedSwap) {
+        skippedSwap = false;
+        refreshNow();
+      }
+    });
   }
 
   document.addEventListener("click", function (event) {
@@ -289,7 +373,22 @@
       "Danach kann nur noch die Wettkampfleitung Wertungen ändern.";
   }
 
+  function logoutQuestion(unsent) {
+    let question = "Abmelden? Zum erneuten Anmelden brauchen Sie den Zettel mit den Zugangsdaten.";
+    if (unsent > 0) {
+      question += "\n\n" + (unsent === 1
+        ? "1 Wertung ist noch nicht gesendet. Sie bleibt auf diesem Tablet und wird gesendet,"
+        : `${unsent} Wertungen sind noch nicht gesendet. Sie bleiben auf diesem Tablet und werden gesendet,`) +
+        " sobald sich dieses Kampfgericht wieder anmeldet.";
+    }
+    return question;
+  }
+
   document.addEventListener("submit", function (event) {
+    if (event.target.id === "logout-form") {
+      if (!window.confirm(logoutQuestion(load(QUEUE_KEY).length))) event.preventDefault();
+      return;
+    }
     if (event.target.id !== "complete-form") return;
     if (load(QUEUE_KEY).length > 0) {
       event.preventDefault();
@@ -307,7 +406,10 @@
   };
 
   document.addEventListener("htmx:beforeSwap", function (event) {
-    if (!window.tabletIdle()) event.detail.shouldSwap = false;
+    if (!window.tabletIdle()) {
+      event.detail.shouldSwap = false;
+      skippedSwap = true;
+    }
   });
   document.addEventListener("htmx:afterRequest", function (event) {
     const status = event.detail.xhr ? event.detail.xhr.status : 0;
@@ -319,12 +421,26 @@
     }
     updateConnection();
   });
-  document.addEventListener("htmx:afterSwap", render);
+  // A message such as "… ist abgeschlossen. Vielen Dank!" belongs to its rotation and apparatus:
+  // it goes once the panel moves on.
+  function place() {
+    const live = document.getElementById("live");
+    return live ? live.dataset.rotation + ":" + live.dataset.apparatus : "";
+  }
+  let shownPlace = null;
+  document.addEventListener("htmx:afterSwap", function () {
+    if (place() !== shownPlace) {
+      document.querySelectorAll("main > .messages").forEach((element) => element.remove());
+      shownPlace = place();
+    }
+    render();
+  });
 
   window.addEventListener("online", send);
   setInterval(send, RETRY_MS);
   setInterval(updateConnection, 1000);
   document.addEventListener("DOMContentLoaded", function () {
+    shownPlace = place();
     render();
     send();
   });
@@ -332,7 +448,7 @@
   // For tests in a browser without a server.
   // unsent(): reported with every refresh, so that organizers see waiting scores (§10).
   window.saarTablet = {
-    enqueue, send, render, uuid4, completeQuestion, queueKey: QUEUE_KEY,
+    enqueue, send, render, uuid4, completeQuestion, logoutQuestion, queueKey: QUEUE_KEY,
     unsent: function () { return load(QUEUE_KEY).length; },
   };
 })();

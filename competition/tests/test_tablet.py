@@ -81,6 +81,12 @@ def test_a_session_ends_when_the_competition_is_archived(judge, running_competit
     assert judge.get(reverse("competition:tablet")).status_code == 302  # logged out
 
 
+def test_a_wrong_password_is_named_as_such(client, running_competition):
+    panel = panel_for(running_competition, 1, Gender.WOMEN)
+    content = login(client, panel.user.username, "falsch").content.decode()
+    assert "Benutzername oder Passwort stimmt nicht" in content
+
+
 def test_visitors_and_organizers_are_sent_to_the_judge_login(client, running_competition):
     assert reverse("competition:judge_login") in client.get(reverse("competition:tablet"))["Location"]
     client.force_login(User.objects.create_user("orga", password="x", is_staff=True))
@@ -109,10 +115,14 @@ def test_tablet_shows_the_apparatus_teams_and_gymnasts_of_the_panels_gender(judg
     assert [g.name for g in view.teams[0].gymnasts] == ["Eva"]
     content = response.content.decode()
     assert f'data-gymnast="{eva.pk}"' in content
-    assert "0 von 3" in content
+    assert f'id="gymnast-{eva.pk}"' in content  # a fixed id keeps the keyboard focus across refreshes
+    assert "0 von 3 Übungen" in content
     # The poll also runs while the entry dialog is open, so the tablet never looks offline then;
-    # tablet.js only skips the swap.
-    assert 'hx-trigger="every 4s"' in content
+    # tablet.js only skips the swap. "refresh" comes from tablet.js once the queue is sent.
+    assert 'hx-trigger="every 4s, refresh"' in content
+    # Completing is outlined, apart from "Speichern", and says why it may be blocked.
+    assert 'id="complete-button" class="big outline"' in content
+    assert "sobald alle Wertungen gesendet sind" in content
     # Unsent scores are listed below the teams, so the gymnast buttons never move.
     assert content.index('data-gymnast="') < content.index('id="outbox"') < content.index('id="complete-form"')
 
@@ -165,6 +175,15 @@ def test_empty_values_count_as_zero(judge, running_competition):
     assert response.status_code == 200 and data["total"] == "8.50"
     routine = Routine.objects.get()
     assert (routine.difficulty, routine.execution, routine.neutral) == (0, 8500, 0)
+
+
+def test_the_tablet_shows_scores_with_a_decimal_comma(judge, running_competition):
+    """Judges type commas, so the tablet shows them too; the server accepts both (§5.1)."""
+    gymnast = gymnast_on_floor(running_competition)
+    submit(judge, gymnast=gymnast.pk, d="3.4", e="8,25", nd="0,5")
+    content = judge.get(reverse("competition:tablet")).content.decode()
+    assert 'data-d="3,40" data-e="8,25" data-nd="0,50"' in content
+    assert '<span class="score">11,15</span>' in content
 
 
 def test_a_second_submission_for_the_same_gymnast_updates_the_routine(judge, running_competition):

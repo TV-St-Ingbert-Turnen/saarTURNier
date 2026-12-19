@@ -14,8 +14,10 @@
 {% block header %}
 <header class="topbar tablet-top">
   <span class="brand-row"><img class="brand" src="{% static 'competition/logo.svg' %}" alt="saarTURNier"><strong>{{ view.panel.label }}</strong></span>
-  <span id="connection" class="connection ok" role="status">Verbunden</span>
-  <form method="post" action="{% url 'competition:judge_logout' %}" class="inline">
+  {# The pill counts seconds while offline; screen readers hear only changes of state, from the hidden line. #}
+  <span id="connection" class="connection ok">Verbunden</span>
+  <span id="connection-announce" class="visually-hidden" role="status"></span>
+  <form method="post" action="{% url 'competition:judge_logout' %}" class="inline" id="logout-form">
     {% csrf_token %}<button type="submit" class="link">Abmelden</button>
   </form>
 </header>
@@ -24,7 +26,8 @@
 {% block content %}
 {# Refreshed every 4 seconds (§10). The poll also runs while the entry dialog is open (tablet.js skips the swap), #}
 {# so that the connection status here and the tablet status on /steuerung/ stay right. #}
-<div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s"
+{# "refresh": tablet.js asks for the page at once when the last queued score has been sent. #}
+<div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s, refresh"
      hx-vals='js:{unsent: window.saarTablet ? saarTablet.unsent() : ""}'
      hx-select="#live" hx-swap="outerHTML"
      data-rotation="{{ view.rotation|default:'' }}" data-apparatus="{{ view.apparatus.value|default:'' }}"
@@ -48,9 +51,10 @@
       {% include "competition/_next_step.html" %}
     </section>
   {% else %}
-    <div class="title-row">
-      <h1>{{ view.apparatus.label }} <small>Durchgang {{ view.rotation }} · Riege {{ view.group }}</small></h1>
-      <span class="badge apparatus-{{ view.state|lower }}">{% if view.editable %}offen{% else %}abgeschlossen{% endif %}</span>
+    <div class="apparatus-title">
+      <h1>{{ view.apparatus.label }}</h1>
+      <span class="badge state-badge apparatus-{{ view.state|lower }}">{% if view.editable %}offen{% else %}abgeschlossen{% endif %}</span>
+      <p class="muted">Durchgang {{ view.rotation }} · Riege {{ view.group }}</p>
     </div>
     {% if not view.editable %}
       <p class="notice-line">Das Gerät ist abgeschlossen. Änderungen sind nur noch durch die Wettkampfleitung möglich.</p>
@@ -61,11 +65,12 @@
       <section class="card team-card">
         <div class="title-row">
           <h2>{{ team.name }}</h2>
-          <span class="team-count">{{ team.count }} von {{ view.max_routines }}</span>
+          <span class="team-count">{{ team.count }} von {{ view.max_routines }} Übungen</span>
         </div>
         <div class="gymnasts">
           {% for gymnast in team.gymnasts %}
-            <button type="button" class="gymnast{% if gymnast.total %} scored{% endif %}"
+            {# A fixed id, so that the keyboard focus survives the refresh. #}
+            <button type="button" id="gymnast-{{ gymnast.id }}" class="gymnast{% if gymnast.total %} scored{% endif %}"
                     data-gymnast="{{ gymnast.id }}" data-name="{{ gymnast.name }}" data-team="{{ team.name }}"
                     data-routine="{{ gymnast.routine_id }}" data-d="{{ gymnast.d }}" data-e="{{ gymnast.e }}" data-nd="{{ gymnast.nd }}"
                     {% if not view.editable or gymnast.blocked %}disabled{% endif %}>
@@ -86,13 +91,16 @@
     <section id="outbox" class="card outbox" hidden></section>
 
     {% if view.editable %}
-      <form method="post" action="{% url 'competition:judge_complete' %}" id="complete-form" class="complete"
+      {# Calmer than "Speichern": it cannot be undone by the panel, so it is not the loudest button. #}
+      <form method="post" action="{% url 'competition:judge_complete' %}" id="complete-form" class="card complete"
             data-label="{{ view.apparatus.label }}" data-routines="{{ view.routines }}">
         {% csrf_token %}
         <input type="hidden" name="apparatus" value="{{ view.apparatus.value }}">
         <input type="hidden" name="rotation" value="{{ view.rotation }}">
-        <button type="submit" class="primary big">{{ view.apparatus.label }} abschließen</button>
-        <p class="muted">Erst abschließen, wenn alle Übungen gewertet sind. Danach kann nur noch die Wettkampfleitung ändern.</p>
+        <h2>Gerät abschließen</h2>
+        <p>Erst abschließen, wenn alle Übungen gewertet sind. Danach kann nur noch die Wettkampfleitung ändern.</p>
+        <button type="submit" id="complete-button" class="big outline">{{ view.apparatus.label }} abschließen</button>
+        <p id="complete-blocked" class="complete-blocked" hidden>Abschließen ist möglich, sobald alle Wertungen gesendet sind.</p>
       </form>
     {% endif %}
   {% endif %}

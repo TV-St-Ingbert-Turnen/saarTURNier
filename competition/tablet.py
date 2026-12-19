@@ -72,6 +72,11 @@ class TabletState:
         return rules.MAX_ROUTINES_PER_TEAM_APPARATUS
 
 
+def _comma(value: int) -> str:
+    """Scores on the tablet use the decimal comma, as judges type them (both are accepted)."""
+    return rules.format_score(value).replace(".", ",")
+
+
 def tablet_state(panel: JudgesPanel) -> TabletState:
     competition = Competition.objects.get(pk=panel.competition_id)
     status = competition.status
@@ -115,10 +120,10 @@ def tablet_state(panel: JudgesPanel) -> TabletState:
             item = GymnastEntry(gymnast.pk, gymnast.name)
             if routine is not None:
                 item.routine_id = str(routine.pk)
-                item.d = rules.format_score(routine.difficulty)
-                item.e = rules.format_score(routine.execution)
-                item.nd = rules.format_score(routine.neutral)
-                item.total = rules.format_score(routine.total)
+                item.d = _comma(routine.difficulty)
+                item.e = _comma(routine.execution)
+                item.nd = _comma(routine.neutral)
+                item.total = _comma(routine.total)
             else:
                 item.blocked = count >= rules.MAX_ROUTINES_PER_TEAM_APPARATUS
             entry.gymnasts.append(item)

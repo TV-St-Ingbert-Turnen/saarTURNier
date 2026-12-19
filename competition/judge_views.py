@@ -41,6 +41,14 @@ def _panel_of(user) -> JudgesPanel | None:
 class JudgeLoginForm(AuthenticationForm):
     """Only judges panel logins of a competition that is not archived (§2.2)."""
 
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": (
+            "Benutzername oder Passwort stimmt nicht. Bitte genau wie auf dem Zettel eingeben, "
+            "auch Groß- und Kleinschreibung."
+        ),
+    }
+
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
         panel = _panel_of(user)

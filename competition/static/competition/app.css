@@ -178,7 +178,22 @@ button.gymnast.pending .score { color: var(--open); font-weight: 700; }
 /* The arrow marks a score on its way; in the corner, so the button keeps its size */
 button.gymnast.pending { position: relative; }
 button.gymnast.pending::after { content: "⇡"; position: absolute; top: 0.15rem; right: 0.4rem; font-size: 0.8rem; line-height: 1; color: var(--open); }
+button.gymnast.rejected { background: var(--error-bg); border-color: var(--error); }
+button.gymnast.rejected .score { color: var(--error); font-weight: 700; }
+/* Tiles that cannot be tapped (apparatus completed, limit reached): flat, but at full contrast */
+button.gymnast:disabled { opacity: 1; cursor: default; color: var(--text); background: var(--idle-bg); border-color: transparent; }
+button.gymnast.scored:disabled { background: var(--ok-bg); }
+/* Whether the apparatus is open is the panel's key fact: a large badge right next to its name */
+.apparatus-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; margin: 0.5rem 0 1rem; }
+.apparatus-title h1 { margin: 0; }
+.apparatus-title p { flex-basis: 100%; margin: 0; font-size: 1.05rem; }
+.badge.state-badge { font-size: 1.05rem; font-weight: 700; padding: 0.2rem 0.85rem; }
+/* Completing cannot be undone by the panel: outlined, so that the solid orange stays "Speichern" */
 .complete { margin: 1.5rem 0; }
+.complete h2 { font-size: 1.1rem; }
+.complete p { margin: 0 0 0.8rem; }
+button.outline { background: transparent; border: 2px solid var(--text); font-weight: 600; }
+.complete .complete-blocked { margin: 0.6rem 0 0; color: var(--open); font-weight: 600; }
 .outbox { border-color: var(--open); }
 .outbox h2 { font-size: 1rem; }
 .outbox .error-title { color: var(--error); }
