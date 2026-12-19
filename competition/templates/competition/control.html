@@ -115,6 +115,7 @@
 
   <section class="card">
     <h2>Ablauf</h2>
+    <div class="table-wrap">
     <table class="schedule">
       <thead>
         <tr><th>Durchgang</th>{% for label in pair_labels %}<th>{{ label }}</th>{% endfor %}<th>Status</th></tr>
@@ -129,6 +130,7 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
   </section>
 </div>
 {% endif %}

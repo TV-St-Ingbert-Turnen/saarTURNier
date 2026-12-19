@@ -78,7 +78,7 @@ def test_ranking_counts_the_best_two_per_apparatus(client, running_competition, 
     assert rows[0].pair_totals == ["21.00", "–", "–", "–"]
     assert rows[1].pair_totals == ["–", "12.50", "–", "–"]
     assert rows[0].pairs[:2] == [("Boden", "21.00"), ("Sprung", "–")]
-    assert 'class="pair-line"><span>Boden 21.00</span>' in client.get(_url("public_ranking", competition)).content.decode()
+    assert 'class="pair-line"><span><span>Boden</span> <span class="value">21.00</span></span>' in client.get(_url("public_ranking", competition)).content.decode()
 
 
 def test_a_pair_performed_without_counting_scores_shows_zero(client, running_competition, teams):

@@ -70,13 +70,15 @@ input, select { background-color: var(--input-bg); color: var(--text); }
 .topbar { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; padding: 0.5rem 1rem; background: var(--header); color: var(--header-text); }
 .topbar .brand { display: block; height: 2.6rem; width: auto; }
 .topbar .brand-row { display: flex; align-items: center; gap: 1rem; }
-.topbar nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; }
 .topbar a, .topbar .link { color: var(--header-text); text-decoration: none; opacity: 0.85; }
+/* Touch targets of at least 44 px (2.75rem) */
+.topbar nav a, .topbar nav .link { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .topbar a:hover, .topbar .link:hover { opacity: 1; }
-.topbar a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--primary); padding-bottom: 0.2rem; }
+.topbar a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--primary); }
 .inline { display: inline; margin: 0; }
 /* Fixed size: the three icons have different widths, the button must not change with them */
-.theme-toggle { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 2.2rem; height: 2.2rem; flex: none; background: none; border: 1px solid transparent; color: var(--header-text); font-size: 1.2rem; line-height: 1; padding: 0; opacity: 0.85; }
+.theme-toggle { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex: none; background: none; border: 1px solid transparent; color: var(--header-text); font-size: 1.2rem; line-height: 1; padding: 0; opacity: 0.85; }
 .theme-toggle:hover { opacity: 1; border-color: rgba(255, 255, 255, 0.35); }
 
 .title-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
@@ -110,6 +112,7 @@ th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(
 th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }
 .schedule tr.rotation-active { background: var(--open-bg); }
+.schedule th, .schedule td { white-space: nowrap; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 1rem; }
 .filters select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; }
@@ -119,7 +122,9 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .legend { color: var(--muted); font-size: 0.9rem; }
 .counting-sample { font-weight: 700; color: var(--text); }
 .unpublished-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
-.team-total { font-weight: 700; font-size: 1.1rem; }
+.team-total { font-weight: 700; font-size: 1.1rem; white-space: nowrap; flex: none; }
+.team-sheet > .title-row { flex-wrap: nowrap; align-items: baseline; }
+.team-sheet > .title-row :is(h2, h3) { min-width: 0; }
 table.sheet th, table.sheet td { border: 1px solid var(--border); vertical-align: top; }
 table.sheet thead th, table.sheet tr.section-head th { text-align: center; background: var(--idle-bg); }
 table.sheet tr.section-head th.name { text-align: left; }
@@ -197,6 +202,8 @@ button.outline { background: transparent; border: 2px solid var(--text); font-we
 .outbox { border-color: var(--open); }
 .outbox h2 { font-size: 1rem; }
 .outbox .error-title { color: var(--error); }
+.outbox li { margin-bottom: 0.4rem; }
+.outbox button.small { min-height: 2.75rem; padding: 0.4rem 1rem; margin-left: 0.4rem; }
 .route ol { padding-left: 1.2rem; color: var(--muted); }
 .route li.current { color: var(--text); font-weight: 700; }
 .next-step { margin: 0.6rem 0 0; font-size: 1.1rem; }
@@ -216,8 +223,8 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 /* Public views */
 .filters form { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; }
 .ranking td.num, .ranking th.num { white-space: nowrap; }
-.public table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
-.public table.sheet tr.section-head th.name, .public table.sheet tfoot th.name { background: var(--idle-bg); }
+table.sheet th.name { position: sticky; left: 0; z-index: 1; background: var(--card); }
+table.sheet tr.section-head th.name, table.sheet tfoot th.name { background: var(--idle-bg); }
 .public .cell { min-width: 7rem; }
 .groups { padding-left: 1.2rem; }
 .schedule .teams, .rotation-card .teams { display: block; color: var(--muted); font-size: 0.85rem; }
@@ -255,13 +262,19 @@ p.pending.shown { display: block; }
   /* Team ranking: rank, team, points; the pair subtotals as a line under the team name */
   .ranking .pair-col { display: none; }
   .ranking td { vertical-align: top; }
-  .pair-line { display: flex; flex-wrap: wrap; gap: 0 0.8rem; margin-top: 0.15rem; font-size: 0.8rem; color: var(--muted); }
+  .pair-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 0.8rem; margin-top: 0.25rem; font-size: 0.85rem; line-height: 1.35; color: var(--muted); }
+  .pair-line > span { display: contents; }
+  .pair-line .value { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
   /* Individual results: one apparatus pair at a time, chosen with the tabs */
   .pair-filter { display: none; }
   .pair-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; position: sticky; top: 0; z-index: 3; padding: 0.4rem 0; background: var(--bg); }
-  .pair-tabs button { padding: 0.45rem 0.4rem; font-size: 0.9rem; }
+  .pair-tabs button { min-height: 2.75rem; padding: 0.45rem 0.4rem; font-size: 0.9rem; }
+  .team-index { gap: 0 1rem; }
+  .team-index a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .cell .parts { font-size: 0.85rem; gap: 0 0.4rem; }
+  .cell .parts i { font-size: 0.75rem; }
   /* A jump to a team (#team-…) stops below the sticky tabs, so its heading stays visible */
-  .team-sheet { scroll-margin-top: 6.5rem; }
+  .team-sheet { scroll-margin-top: 7rem; }
   body[data-pair="1"] .pair-tabs [data-pair="1"], body[data-pair="2"] .pair-tabs [data-pair="2"],
   body[data-pair="3"] .pair-tabs [data-pair="3"], body[data-pair="4"] .pair-tabs [data-pair="4"] {
     background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600;
@@ -277,7 +290,9 @@ p.pending.shown { display: block; }
   body[data-pair="3"] .sheet.all-pairs.todo-p3, body[data-pair="4"] .sheet.all-pairs.todo-p4 { display: none; }
   body[data-pair="1"] p.pending.p1, body[data-pair="2"] p.pending.p2,
   body[data-pair="3"] p.pending.p3, body[data-pair="4"] p.pending.p4 { display: block; }
-  .public table.sheet th.name { white-space: normal; width: 55%; }
+  .public table.sheet th.name { white-space: normal; width: 46%; }
+  /* Organizer score sheet: names may wrap, so the sticky column leaves room for the cells */
+  body:not(.public) table.sheet th.name { white-space: normal; min-width: 7.5rem; max-width: 7.5rem; }
   .public .cell { min-width: 0; }
   /* Progress: one block per rotation */
   .schedule-wide { display: none; }
@@ -285,12 +300,13 @@ p.pending.shown { display: block; }
 }
 
 /* Best per apparatus (§9.5): small tables in a grid, one per apparatus */
-.best-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem 1.25rem; margin-bottom: 1rem; }
+.best-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem 1.25rem; margin-bottom: 1rem; }
 .best { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.8rem; }
 .best :is(h2, h3) { margin: 0 0 0.3rem; font-size: 1rem; }
 .best-table { width: 100%; border-collapse: collapse; }
 .best-table td { border-top: 1px solid var(--border); vertical-align: top; padding: 0.3rem 0.4rem; }
 .best-table .place { width: 1.6rem; font-weight: 700; }
 .best-table .who small { display: block; }
-.best-table .cell { min-width: 0; width: 5.5rem; padding-right: 0; }
+.best-table .cell { min-width: 0; width: 7.5rem; padding-right: 0; }
+.best-table .parts { flex-wrap: nowrap; white-space: nowrap; }
 .best-table .place { padding-left: 0; }

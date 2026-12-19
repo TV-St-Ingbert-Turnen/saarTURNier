@@ -10,7 +10,7 @@
           <td class="num">{{ row.rank }}.</td>
           <td>
             <a href="{{ team_url }}#team-{{ row.team.pk }}">{{ row.team.name }}</a>
-            <span class="pair-line">{% for label, total in row.pairs %}<span>{{ label }} {{ total }}</span>{% endfor %}</span>
+            <span class="pair-line">{% for label, total in row.pairs %}<span><span>{{ label }}</span> <span class="value">{{ total }}</span></span>{% endfor %}</span>
           </td>
           {% for total in row.pair_totals %}<td class="num pair-col">{{ total }}</td>{% endfor %}
           <td class="num points"><strong>{{ row.total }}</strong></td>
