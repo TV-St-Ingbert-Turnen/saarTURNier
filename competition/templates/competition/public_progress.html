@@ -3,6 +3,10 @@
 
 {% block content %}
 <h2>Ablauf</h2>
+{% if active_rotation %}
+  {# Next to what it explains, not below all four rotations. #}
+  <p class="hint">„fertig“: beide Geräte des Gerätepaars sind abgeschlossen. Die Ergebnisse erscheinen, wenn der Durchgang beendet ist.</p>
+{% endif %}
 {# Wide screens: one table. Phones: one block per rotation (see app.css). #}
 <div class="table-wrap schedule-wide">
   <table class="schedule">
@@ -16,7 +20,7 @@
           {% for pair in rotation.pairs %}
             <td>
               {{ pair.group }}{% if pair.completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}
-              {% if pair.teams %}<small class="teams">{{ pair.teams|join:", " }}</small>{% endif %}
+              {% if pair.teams %}<small class="teams">{% for team in pair.teams %}<span class="team">{{ team }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}
             </td>
           {% endfor %}
           <td><span class="badge rotation-{{ rotation.state|lower }}">{{ rotation.state_label }}</span></td>
@@ -37,14 +41,11 @@
           <dt>{{ pair.label }}</dt>
           <dd>
             {{ pair.group }}{% if pair.completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}
-            {% if pair.teams %}<small class="teams">{{ pair.teams|join:", " }}</small>{% endif %}
+            {% if pair.teams %}<small class="teams">{% for team in pair.teams %}<span class="team">{{ team }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}
           </dd>
         {% endfor %}
       </dl>
     </section>
   {% endfor %}
 </div>
-{% if active_rotation %}
-  <p class="hint">Durchgang {{ active_rotation }} läuft. „fertig“: beide Geräte des Gerätepaars sind abgeschlossen. Die Ergebnisse erscheinen, wenn der Durchgang beendet ist.</p>
-{% endif %}
 {% endblock %}

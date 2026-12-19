@@ -77,8 +77,10 @@ input, select { background-color: var(--input-bg); color: var(--text); }
 .topbar a:hover, .topbar .link:hover { opacity: 1; }
 .topbar a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--primary); }
 .inline { display: inline; margin: 0; }
-/* Fixed size: the three icons have different widths, the button must not change with them */
-.theme-toggle { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex: none; background: none; border: 1px solid transparent; color: var(--header-text); font-size: 1.2rem; line-height: 1; padding: 0; opacity: 0.85; }
+/* The label keeps a fixed width, so the button does not change size between Auto, Hell and Dunkel */
+.theme-toggle { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 2.75rem; height: 2.75rem; flex: none; background: none; border: 1px solid transparent; color: var(--header-text); font-size: 0.9rem; line-height: 1; padding: 0 0.5rem; opacity: 0.85; }
+.theme-toggle svg { flex: none; }
+.theme-label { min-width: 2.9rem; text-align: left; }
 .theme-toggle:hover { opacity: 1; border-color: rgba(255, 255, 255, 0.35); }
 
 .title-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
@@ -116,6 +118,7 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }
 .schedule tr.rotation-active { background: var(--open-bg); }
 .schedule th, .schedule td { white-space: nowrap; }
+.public .schedule td { white-space: normal; }  /* the team lists may wrap */
 .schedule tr.rotation-active .badge { background: var(--card); font-weight: 600; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 1rem; }
@@ -247,6 +250,9 @@ table.sheet tr.section-head th.name, table.sheet tfoot th.name { background: var
 .public .cell { min-width: 7rem; }
 .groups { padding-left: 1.2rem; }
 .schedule .teams, .rotation-card .teams { display: block; color: var(--muted); font-size: 0.85rem; }
+.rotation-card .team { white-space: nowrap; }  /* phones: a name does not break in the middle */
+.other-competitions { font-size: 0.95rem; }
+.pair-link { color: var(--primary-strong); text-decoration: underline; min-height: 2.75rem; padding: 0 0.1rem; font-size: inherit; }
 .competition-select { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .competition-select select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; max-width: 100%; }
 .rotation-card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.35rem 0.8rem; margin: 0.6rem 0 0; }
@@ -273,6 +279,8 @@ p.pending.shown { display: block; }
 /* Phones: no sideways scrolling for visitors */
 @media (max-width: 600px) {
   main { padding: 0.75rem; }
+  .theme-label { display: none; }
+  .theme-toggle { padding: 0; }
   .card { padding: 0.75rem; }
   .topbar { padding: 0.4rem 0.75rem; }
   /* The theme switch next to the logo, the navigation in a line below */

@@ -20,13 +20,13 @@
   {% include "competition/_not_published.html" %}
 {% else %}
   <nav class="team-index">
-    {% for result in teams %}<a href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
+    {% for result in teams %}<a id="index-team-{{ result.team.pk }}" href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
   </nav>
   <p class="legend"><strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge) · <span class="counting-sample">fett</span> = in der Wertung, <span class="dropped-sample">grau</span> = gestrichen</p>
   {% if columns > 1 %}
     {# Phones show one apparatus pair at a time (public.js); wider screens show all columns. #}
     <nav class="pair-tabs" aria-label="Gerätepaar">
-      {% for value, label in column_choices %}<button type="button" data-pair="{{ forloop.counter }}">{{ label }}</button>{% endfor %}
+      {% for value, label in column_choices %}<button type="button" id="tab-{{ forloop.counter }}" data-pair="{{ forloop.counter }}" aria-pressed="false">{{ label }}</button>{% endfor %}
     </nav>
   {% endif %}
   {% for result in teams %}
@@ -36,7 +36,9 @@
         <span class="team-total">{{ result.total }} Punkte</span>
       </div>
       {% for item in result.pending %}
-        <p class="pending p{{ item.pair }}{% if columns == 1 %} shown{% endif %}">{{ item.label }}: noch nicht geturnt (Durchgang {{ item.rotation }})</p>
+        <p class="pending p{{ item.pair }}{% if columns == 1 %} shown{% endif %}">{{ item.label }}: noch nicht geturnt (Durchgang {{ item.rotation }}){% if columns > 1 and result.done_pairs %}
+          {# On phones: the pairs this team has results on, as links to their tabs (public.js). #}
+          · Ergebnisse: {% for pair, label in result.done_pairs %}<button type="button" class="link pair-link" id="goto-{{ result.team.pk }}-{{ item.pair }}-{{ pair }}" data-pair="{{ pair }}">{{ label }}</button>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p>
       {% endfor %}
       {% if columns > 1 or not result.pending %}
       <div class="table-wrap">

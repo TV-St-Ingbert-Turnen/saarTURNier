@@ -222,6 +222,12 @@ class TeamResult:
     def pending_classes(self) -> str:
         return " ".join(f"todo-p{item.pair}" for item in self.pending)
 
+    @property
+    def done_pairs(self) -> list[tuple[int, str]]:
+        """Shown pairs the team has performed on: on phones, a pending pair points to these (§9.2)."""
+        waiting = {item.pair for item in self.pending}
+        return [(pair, APPARATUS_PAIRS[pair].label) for pair, _ in self.column_totals if pair not in waiting]
+
 
 def individual_results(published: Published, rotation: int, pairs: list[int]) -> list[TeamResult]:
     """One entry per team, ordered by rank. Each column is an apparatus pair (all of them unless

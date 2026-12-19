@@ -5,8 +5,12 @@
   "use strict";
   const KEY = "saarturnier-pair";
 
+  // The chosen tab is pressed, also for screen readers; the tabs are inside the refreshed part.
   function show(pair) {
     document.body.dataset.pair = pair;
+    for (const tab of document.querySelectorAll(".pair-tabs [data-pair]")) {
+      tab.setAttribute("aria-pressed", String(tab.dataset.pair === pair));
+    }
   }
 
   try {
@@ -16,10 +20,16 @@
     // Storage may be blocked; the first pair is shown then.
   }
 
+  document.addEventListener("DOMContentLoaded", () => show(document.body.dataset.pair));
+  document.addEventListener("htmx:afterSettle", () => show(document.body.dataset.pair));
+
+  // The tabs, and the links in "noch nicht geturnt · Ergebnisse: Sprung", which stay at their team.
   document.addEventListener("click", function (event) {
-    const tab = event.target.closest(".pair-tabs [data-pair]");
+    const tab = event.target.closest(".pair-tabs [data-pair], .pair-link[data-pair]");
     if (!tab) return;
     show(tab.dataset.pair);
+    const team = tab.closest(".team-sheet");
+    if (team) team.scrollIntoView({ block: "start" });
     try {
       sessionStorage.setItem(KEY, tab.dataset.pair);
     } catch (error) {

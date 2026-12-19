@@ -22,7 +22,8 @@
       {% if archived %}<a href="{% url 'competition:public_best' competition.pk %}" {% if page == 'geraetebeste' %}aria-current="page"{% endif %}>Gerätebeste</a>{% endif %}
     </nav>
     {% endif %}
-    <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln">◐</button>
+    {# Icon and label come from theme.js. #}
+    <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln"></button>
   </header>
   <main>
     {% if competition %}
@@ -32,6 +33,7 @@
       <div class="title-row">
         <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
         {% if archived %}<span class="badge state-archived">Archiv</span>{% endif %}
+        {% if competitions|length > 1 %}<a class="other-competitions" id="other-competitions" href="#competition-select">Andere Wettkämpfe</a>{% endif %}
       </div>
       {% if not archived %}
         {# Whether a rotation is running, and when the page last reached the server (live_status.js keeps the time current). #}
@@ -41,11 +43,11 @@
       {% block content %}{% endblock %}
       {% if competitions|length > 1 %}
         {# Other competitions, e.g. the archive (§9.4); at the bottom, so results come first on phones. #}
-        <footer class="competition-select">
+        <footer class="competition-select" id="competition-select">
           <form method="get" action="{% url 'competition:public_index' %}">
             <input type="hidden" name="ansicht" value="{{ page }}">
-            <label>Anderer Wettkampf
-              <select name="wettkampf" onchange="this.form.submit()">
+            <label>Wettkampf
+              <select name="wettkampf" id="competition-choice" onchange="this.form.submit()">
                 {% for other in competitions %}<option value="{{ other.pk }}" {% if other.pk == competition.pk %}selected{% endif %}>{{ other.name }} ({{ other.date|date:"d.m.Y" }})</option>{% endfor %}
               </select>
             </label>

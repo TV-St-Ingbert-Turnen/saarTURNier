@@ -118,7 +118,11 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     assert content.count('<span class="visually-hidden"> (in der Wertung)</span>') == 3  # Anna, Berta, Dirk
     # Phones show one pair at a time; these classes let them hide rows without a routine on it
     assert '<tr class="gymnast has-p1">' in content
-    assert '<p class="pending p2">Sprung: noch nicht geturnt (Durchgang 2)</p>' in content
+    assert '<p class="pending p2">Sprung: noch nicht geturnt (Durchgang 2)' in content
+    # ... and point to the pairs the team has results on, as links to their tabs
+    assert results[0].done_pairs == [(1, "Boden")]
+    assert 'class="link pair-link"' in content and 'data-pair="1">Boden</button>' in content
+    assert 'aria-pressed="false"' in content  # public.js marks the chosen tab
     assert '<nav class="pair-tabs"' in content
     assert 'class="cell readonly pc p1"' in content
     assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
@@ -242,14 +246,16 @@ def test_progress_shows_the_schedule_and_completed_pairs_without_scores(client, 
     assert [(p.group, p.completed) for p in rotations[1].pairs[1:3]] == [("Riege 1", False), ("Riege 2", False)]
     assert [r.state_label for r in rotations] == ["aktiv", "ausstehend", "ausstehend", "ausstehend"]
     content = response.content.decode()
-    assert '<small class="teams">TV A</small>' in content
+    assert '<small class="teams"><span class="team">TV A</span></small>' in content  # names do not break
     assert "11.00" not in content
 
 
 def test_the_competition_selector_appears_only_with_several_competitions(client, running_competition):
-    assert "Anderer Wettkampf" not in client.get(_url("public_progress", running_competition)).content.decode()
+    assert 'id="competition-select"' not in client.get(_url("public_progress", running_competition)).content.decode()
     make_competition(name="Vorjahr", date=datetime.date(2020, 3, 14), state=CompetitionState.ARCHIVED)
-    assert "Anderer Wettkampf" in client.get(_url("public_progress", running_competition)).content.decode()
+    content = client.get(_url("public_progress", running_competition)).content.decode()
+    assert 'id="competition-select"' in content and "<label>Wettkampf" in content
+    assert 'href="#competition-select">Andere Wettkämpfe</a>' in content  # near the title
 
 
 def test_archived_competitions_stay_viewable(client, running_competition, teams):

@@ -24,7 +24,8 @@
         {% csrf_token %}<button type="submit" class="link">Abmelden</button>
       </form>
     </nav>
-    <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln">◐</button>
+    {# Icon and label come from theme.js. #}
+    <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln"></button>
   </header>
   <main>
     {# When the page last reached the server (live_status.js); outside the refreshed part. #}

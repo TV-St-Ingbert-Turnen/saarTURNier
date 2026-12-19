@@ -4,7 +4,8 @@
 {% block content %}
 <h2>Gerätebeste</h2>
 {% if not archived %}
-  <p>Die Gerätebesten erscheinen nach dem Ende des Wettkampfs.</p>
+  <p>Die Gerätebesten erscheinen nach dem Ende des Wettkampfs.
+    Bis dahin: <a href="{% url 'competition:public_ranking' competition.pk %}">Mannschaftswertung</a> und <a href="{% url 'competition:public_individual' competition.pk %}">Einzelergebnisse</a>.</p>
 {% else %}
   {% include "competition/_best_per_apparatus.html" %}
 {% endif %}

@@ -1,7 +1,7 @@
 {# The rotation selector (§9.2): rotations 1 .. latest published; "" follows the latest one. #}
 {% if latest_rotation %}
 <label>Durchgang
-  <select name="durchgang" onchange="this.form.submit()">
+  <select name="durchgang" id="rotation-choice" onchange="this.form.submit()">
     {% for number in rotation_choices %}<option value="{{ number }}" {% if number == rotation %}selected{% endif %}>bis {{ number }}</option>{% endfor %}
     <option value="" {% if not rotation_value %}selected{% endif %}>bis {{ latest_rotation }}{% if not archived %} (aktuell){% endif %}</option>
   </select>
