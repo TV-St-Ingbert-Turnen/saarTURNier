@@ -9,6 +9,8 @@
 </div>
 {% endblock %}
 
+{% block extrahead %}{{ block.super }}<link rel="icon" href="{% static 'competition/favicon.svg' %}" type="image/svg+xml">{% endblock %}
+
 {% block extrastyle %}{{ block.super }}
 <style>
   /* Team members: no row titles above the name fields (the name is in the field) */

@@ -359,7 +359,8 @@ def test_pages_say_which_rotation_is_running_and_when_they_were_updated(client, 
     for name in ("public_ranking", "public_individual", "public_progress"):
         content = client.get(_url(name, running_competition)).content.decode()
         assert "<strong>Durchgang 1 läuft</strong> · Ergebnisse erscheinen, sobald er beendet ist" in content
-        assert '<span class="fresh" data-fresh>Stand ' in content  # public.js keeps the time current
+        assert '<span class="fresh" data-fresh>Stand ' in content  # live_status.js keeps the time current
+        assert 'rel="icon" href="/static/competition/favicon.svg"' in content
     competition = _end_rotation(running_competition)
     content = client.get(_url("public_ranking", competition)).content.decode()
     assert "Durchgang 2 läuft" in content
