@@ -334,6 +334,8 @@ def credentials_response(modeladmin, request, queryset, panels, action: str, can
                 "title": "Zugangsdaten neu erzeugen",
                 "queryset": queryset,
                 "panels": panels,
+                # New passwords during the competition log the tablets out in the middle of a rotation.
+                "running": any(not panel.competition.is_setup for panel in panels),
                 "action": action,
                 "cancel_url": cancel_url,
                 "opts": modeladmin.model._meta,

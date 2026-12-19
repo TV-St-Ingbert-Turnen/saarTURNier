@@ -123,6 +123,21 @@ def test_printing_credentials_asks_first_then_shows_working_passwords(organizer_
         assert panel.user.check_password(password)
 
 
+
+def test_new_passwords_during_the_competition_warn_that_tablets_are_logged_out(organizer_client, running_competition):
+    change_url = reverse("admin:competition_competition_change", args=[running_competition.pk])
+    assert "Zugangsdaten neu drucken (meldet alle Tablets ab)" in organizer_client.get(change_url).content.decode()
+    url = reverse("admin:competition_competition_credentials", args=[running_competition.pk])
+    content = organizer_client.get(url).content.decode()
+    assert "Der Wettkampf läuft." in content
+    assert "Die Tablets aller 4 Kampfgerichte werden sofort abgemeldet" in content
+    assert 'value="Trotzdem neue Passwörter erzeugen"' in content
+
+
+def test_no_running_warning_before_the_start(organizer_client, ready_competition):
+    url = reverse("admin:competition_competition_credentials", args=[ready_competition.pk])
+    assert "Der Wettkampf läuft." not in organizer_client.get(url).content.decode()
+
 def test_competition_page_prints_credentials_below_its_panels(organizer_client, ready_competition):
     change_url = reverse("admin:competition_competition_change", args=[ready_competition.pk])
     url = reverse("admin:competition_competition_credentials", args=[ready_competition.pk])

@@ -4,7 +4,7 @@ A link, not a button: the inline sits inside the competition's change form.{% en
 {% with competition=inline_admin_formset.formset.instance %}
 {% if not competition.is_archived %}
 <p class="judges-panel-credentials">
-  <a class="button" href="{% url 'admin:competition_competition_credentials' competition.pk %}">Zugangsdaten drucken (erzeugt neue Passwörter)</a>
+  <a class="button" href="{% url 'admin:competition_competition_credentials' competition.pk %}">{% if competition.is_setup %}Zugangsdaten drucken (erzeugt neue Passwörter){% else %}Zugangsdaten neu drucken (meldet alle Tablets ab){% endif %}</a>
 </p>
 {% endif %}
 {% endwith %}
