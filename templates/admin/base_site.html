@@ -58,8 +58,8 @@
     --message-error-bg: #fde8e7;
     --message-info-bg: #e2edfa;
     --darkened-bg: #f6f5f3;
-    --selected-bg: #fdebd9;
-    --selected-row: #fdebd9;
+    --selected-bg: #fef5ec;        /* light enough for the link colour (4.5 : 1) */
+    --selected-row: #fef5ec;
     --button-fg: #fff;
     --button-bg: #3b3f46;
     --button-hover-bg: #1e2229;
@@ -71,6 +71,7 @@
     --delete-button-hover-bg: #8f1c13;
     --object-tools-bg: #6b6760;
     --object-tools-hover-bg: #3b3f46;
+    --sat-ok: #1e7b45; --sat-ok-bg: #e3f4ea; --sat-open: #1f5fa8; --sat-open-bg: #e2edfa; --sat-idle-bg: #efece8;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -86,15 +87,34 @@
 
   /* The competition is the central entity: highlight it on the start page and in the side navigation. */
   .app-competition .model-competition th,
-  .app-competition .model-competition td {
-    background: var(--selected-bg);
-    border-left: 4px solid var(--accent);
-  }
-  .app-competition .model-competition td { border-left: none; }
+  .app-competition .model-competition td { background: var(--selected-bg); }
   .app-competition .model-competition th a {
     font-weight: 700;
     font-size: 1.05rem;
   }
+  #nav-filter::placeholder { color: var(--body-quiet-color); }
+
+  /* Rotation and competition states, as on /steuerung/ */
+  .rotation-badges { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .rotation-badge { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--sat-idle-bg); color: var(--body-fg); white-space: nowrap; }
+  .rotation-badge.rotation-active, .rotation-badge.state-running { background: var(--sat-open-bg); color: var(--sat-open); font-weight: 600; }
+  .rotation-badge.rotation-completed { background: var(--sat-ok-bg); color: var(--sat-ok); }
+  .control-link { margin: 0.6rem 0 0; }
+  /* Values the form shows but nobody types: plain text, the total as the result line */
+  output.readonly-value { display: inline-block; padding: 5px 0; }
+  output#id_total { font-size: 1.3rem; font-weight: 700; }
+  .errornote-inline { color: var(--error-fg); font-weight: 600; }
+  /* Team members: a narrower team select, so the delete column fits next to it */
+  .inline-group .tabular td.field-move_to select { width: 11rem; }
+  /* Judges panels on the competition page: logins and route steps do not break inside */
+  .login-name { white-space: nowrap; }
+  .route-step { display: inline-block; white-space: nowrap; margin-right: 0.8rem; }
+  .route-step b { color: var(--body-quiet-color); font-weight: 600; margin-right: 0.15rem; }
+  /* The admin home: the current competition first */
+  .current-competition p { padding: 0.6rem 0.8rem 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
+  .current-competition p:last-child { padding-bottom: 0.8rem; }
+  .current-competition .competition-name { font-size: 1.15rem; font-weight: 700; }
+  .current-competition .competition-date { color: var(--body-quiet-color); }
 </style>
 {% endblock %}
 

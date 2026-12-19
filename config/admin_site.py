@@ -12,6 +12,13 @@ class SaarTurnierAdminSite(admin.AdminSite):
     site_title = "saarTURNier"
     index_title = "Verwaltung"
     site_url = None  # Django's generic "Website anzeigen" link; base_site.html links Steuerung and the public views instead
+    index_template = "admin/saarturnier_index.html"  # the current competition above the model list
+
+    def index(self, request, extra_context=None):
+        from competition.models import Competition  # the app registry is ready only after setup
+
+        competition = Competition.objects.current() or Competition.objects.order_by("-date", "-pk").first()
+        return super().index(request, {**(extra_context or {}), "current_competition": competition})
 
     def get_app_list(self, request, app_label=None):
         app_list = super().get_app_list(request, app_label)

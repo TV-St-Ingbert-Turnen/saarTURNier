@@ -186,8 +186,11 @@ def test_competition_walkthrough():
     panels = {(p.pair_number, p.gender): p for p in competition.judges_panels.select_related("user")}
     assert len(panels) == 4
     content = admin.get(change_url).content.decode()
-    assert "Boden (weiblich), Stufenbarren, Stufenbarren, Boden (weiblich)" in content
-    assert "Sprung (männlich), Sprung (männlich), Barren, Barren" in content
+    route = '<span class="route-step"><b>{}</b> {}</span>'
+    steps = ["Boden (w)", "Stufenbarren", "Stufenbarren", "Boden (w)"]
+    assert "".join(route.format(n, a) for n, a in enumerate(steps, 1)) in content
+    steps = ["Sprung (m)", "Sprung (m)", "Barren", "Barren"]
+    assert "".join(route.format(n, a) for n, a in enumerate(steps, 1)) in content
     assert "noch keine Kampfrichter/innen eingetragen" in organizer.control("start")
     assert Competition.objects.get().state == CompetitionState.SETUP
 
@@ -211,9 +214,9 @@ def test_competition_walkthrough():
     competition = Competition.objects.get()
     assert competition.status.rotation_state(1) == RotationState.ACTIVE
     team_add = reverse("admin:competition_team_add")
-    data = form_data(admin, team_add) | {"competition": competition.pk, "name": "TV Spät"}
-    response = admin.post(team_add, data)
-    assert response.status_code == 200 and "nur in der Vorbereitung" in response.content.decode()
+    assert admin.get(team_add).status_code == 403  # not offered after the start
+    response = admin.post(team_add, {"competition": competition.pk, "name": "TV Spät", "group": 1})
+    assert response.status_code == 403
     assert Team.objects.count() == 3
 
     # 5. Judges see the teams and gymnasts of their group at their panel pair's apparatus.
@@ -361,10 +364,11 @@ def test_competition_walkthrough():
     assert len(shown) == sum(1 for routine in Routine.objects.all() if routine.rotation <= 2)
 
     # 17 (first half). Creating the next competition is rejected while this one is not closed.
+    #     The admin does not even offer it (no dead end); the model rule stays as the safeguard.
     url = reverse("admin:competition_competition_add")
-    data = form_data(admin, url) | {"name": "saarTURNier 2028", "date": "2028-03-12", "num_groups": 2}
-    response = admin.post(url, data)
-    assert response.status_code == 200 and "wenn alle anderen archiviert sind" in response.content.decode()
+    assert admin.get(url).status_code == 403
+    response = admin.post(url, {"name": "saarTURNier 2028", "date": "2028-03-12", "num_groups": 2})
+    assert response.status_code == 403 and Competition.objects.count() == 1
 
     # 16. After rotation 4, the organizer closes the competition: it is read-only, and the
     #     judges panel logins no longer grant access.
@@ -387,6 +391,7 @@ def test_competition_walkthrough():
 
     # 17. The next competition gets a new date; while it is in setup, the public views still
     #     default to the archived one and offer the new one in the competition selector.
+    data = form_data(admin, url) | {"name": "saarTURNier 2028", "date": "2028-03-12", "num_groups": 2}
     response = admin.post(url, data)
     assert response.status_code == 302, response.content.decode()
     following = Competition.objects.get(name="saarTURNier 2028")

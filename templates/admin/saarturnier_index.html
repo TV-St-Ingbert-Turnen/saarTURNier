@@ -1,0 +1,27 @@
+{% extends "admin/index.html" %}
+{# The admin home: the current competition first, with the ways to the control and the public views. #}
+{# No "Neueste Aktionen": the admin log is not used (no audit log, CLAUDE.md). #}
+
+{% block coltype %}colM{% endblock %}
+
+{% block content %}
+<div id="content-main" class="app-list">
+  {% if current_competition %}
+    <div class="module current-competition">
+      <h2>{% if current_competition.is_archived %}Letzter Wettkampf{% else %}Aktueller Wettkampf{% endif %}</h2>
+      <p>
+        <a class="competition-name" href="{% url 'admin:competition_competition_change' current_competition.pk %}">{{ current_competition.name }}</a>
+        <span class="competition-date">{{ current_competition.date|date:"d.m.Y" }}</span>
+        <span class="rotation-badge state-{{ current_competition.state|lower }}">{{ current_competition.get_state_display }}</span>
+      </p>
+      <p class="competition-links">
+        <a href="{% url 'competition:control' %}">Wettkampfsteuerung</a>
+        <a href="{% url 'competition:public_ranking' current_competition.pk %}">Öffentliche Ansicht</a>
+      </p>
+    </div>
+  {% endif %}
+  {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

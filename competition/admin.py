@@ -122,6 +122,17 @@ def _add_routine_link(query: str):
     return format_html('<a href="{}?{}">Übung erfassen</a>', reverse("admin:competition_routine_add"), query)
 
 
+def _setup_exists() -> bool:
+    return Competition.objects.filter(state=CompetitionState.SETUP).exists()
+
+
+def _without_bulk_delete(actions: dict, allowed: bool) -> dict:
+    """Offer "delete selected" only where deleting can succeed."""
+    if not allowed:
+        actions.pop("delete_selected", None)
+    return actions
+
+
 def _changelist_url(model, competition: Competition) -> str:
     url = reverse(f"admin:competition_{model._meta.model_name}_changelist")
     return f"{url}?{CompetitionFilter.parameter_name}={competition.pk}"
@@ -310,17 +321,27 @@ class JudgesPanelInline(admin.TabularInline):
 
     @admin.display(description="Benutzername")
     def login(self, obj):
-        return obj.user.username
+        return format_html('<span class="login-name">{}</span>', obj.user.username)
 
     @admin.display(description="Weg (Durchgang 1–4)")
     def route(self, obj):
-        return ", ".join(a.label if a else "frei" for a in obj.route().values())
+        return format_html_join(
+            "", '<span class="route-step"><b>{}</b> {}</span>',
+            ((rotation, _compact_label(a)) for rotation, a in obj.route().items()),
+        )
 
     def has_add_permission(self, request, obj=None):
         return False
 
     def has_change_permission(self, request, obj=None):
         return _editable(obj) and super().has_change_permission(request, obj)
+
+
+def _compact_label(apparatus: Apparatus | None) -> str:
+    """ "Boden (w)" for "Boden (weiblich)": the route of a panel fits on one line."""
+    if apparatus is None:
+        return "frei"
+    return apparatus.label.replace("(weiblich)", "(w)").replace("(männlich)", "(m)")
 
 
 def credentials_response(modeladmin, request, queryset, panels, action: str, cancel_url: str = ""):
@@ -392,10 +413,8 @@ class CompetitionAdmin(NoSaveAndAddAnother, admin.ModelAdmin):
         main = ("name", "date", "num_groups")
         if obj is None:
             return [(None, {"fields": main})]
-        return [
-            (None, {"fields": main}),
-            ("Stand", {"fields": ["state", "progress", "readiness"]}),
-        ]
+        state = ["state", "progress", "readiness"] if obj.is_setup else ["state", "progress"]
+        return [(None, {"fields": main}), ("Stand", {"fields": state})]
 
     def get_inline_instances(self, request, obj=None):
         # Judges panels appear once the system has created them with the competition.
@@ -416,6 +435,19 @@ class CompetitionAdmin(NoSaveAndAddAnother, admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return _in_setup(obj) and super().has_delete_permission(request, obj)
+
+    def has_add_permission(self, request):
+        # At most one competition is not archived (§1).
+        return not Competition.objects.not_archived().exists() and super().has_add_permission(request)
+
+    def get_actions(self, request, action_location=admin.ActionLocation.CHANGE_LIST):
+        actions = super().get_actions(request, action_location=action_location)
+        return _without_bulk_delete(actions, _setup_exists())
+
+    def delete_queryset(self, request, queryset):
+        if queryset.exclude(state=CompetitionState.SETUP).exists():
+            raise PermissionDenied
+        super().delete_queryset(request, queryset)
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         competition = self.get_object(request, object_id)
@@ -451,10 +483,16 @@ class CompetitionAdmin(NoSaveAndAddAnother, admin.ModelAdmin):
     def progress(self, obj):
         status = obj.status
         labels = {"PENDING": "ausstehend", "ACTIVE": "aktiv", "COMPLETED": "beendet"}
-        return ", ".join(
-            f"{rotation}: {labels[status.rotation_state(rotation)]}"
-            for rotation in range(1, rules.NUM_ROTATIONS + 1)
+        badges = format_html_join(
+            "", '<span class="rotation-badge rotation-{}">Durchgang {}: {}</span>',
+            (
+                (state.lower(), rotation, labels[state])
+                for rotation in range(1, rules.NUM_ROTATIONS + 1)
+                for state in [str(status.rotation_state(rotation))]
+            ),
         )
+        link = format_html('<a href="{}">Zur Wettkampfsteuerung</a>', reverse("competition:control"))
+        return format_html('<div class="rotation-badges">{}</div><p class="control-link">{}</p>', badges, link)
 
     @admin.display(description="Startbereit")
     def readiness(self, obj):
@@ -586,6 +624,19 @@ class TeamAdmin(NoSaveAndAddAnother, CurrentCompetitionMixin, admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         return _in_setup(obj and obj.competition) and super().has_delete_permission(request, obj)
 
+    def has_add_permission(self, request):
+        # Teams belong to the competition in setup; afterwards they are fixed (§4.1).
+        return _setup_exists() and super().has_add_permission(request)
+
+    def get_actions(self, request, action_location=admin.ActionLocation.CHANGE_LIST):
+        actions = super().get_actions(request, action_location=action_location)
+        return _without_bulk_delete(actions, _setup_exists())
+
+    def delete_queryset(self, request, queryset):
+        if queryset.exclude(competition__state=CompetitionState.SETUP).exists():
+            raise PermissionDenied
+        super().delete_queryset(request, queryset)
+
 
 # --- Judges panels -----------------------------------------------------------
 
@@ -662,6 +713,37 @@ class JudgesPanelAdmin(NoSaveAndAddAnother, admin.ModelAdmin):
 # --- Routines ----------------------------------------------------------------
 
 
+class RoutineTeamFilter(admin.SimpleListFilter):
+    """Teams of the competition chosen in the competition filter (default: the current one)."""
+
+    title = "Mannschaft"
+    parameter_name = "team"
+
+    def lookups(self, request, model_admin):
+        chosen = request.GET.get(CompetitionFilter.parameter_name)
+        teams = Team.objects.select_related("competition").order_by("name")
+        if chosen is None:
+            current = Competition.objects.current()
+            chosen = str(current.pk) if current else CompetitionFilter.ALL
+        if chosen.isdigit():
+            return [(str(team.pk), team.name) for team in teams.filter(competition_id=chosen)]
+        return [(str(team.pk), f"{team.name} ({team.competition})") for team in teams]
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        return queryset.filter(gymnast__team_id=value) if value and value.isdigit() else queryset
+
+
+class ReadOnlyText(forms.Widget):
+    """A value shown as text, not as a field; routine_form.js can still update it (an <output>)."""
+
+    def render(self, name, value, attrs=None, renderer=None):
+        return format_html(
+            '<output name="{}" id="{}" class="readonly-value">{}</output>',
+            name, (attrs or {}).get("id", f"id_{name}"), value or "",
+        )
+
+
 class RoutineForm(forms.ModelForm):
     """Scores are typed as points ("8,75") and stored in thousandths (§5.1).
 
@@ -671,14 +753,15 @@ class RoutineForm(forms.ModelForm):
     recalculated on the server (§5.2).
     """
 
-    competition_info = forms.CharField(label="Wettkampf", required=False, disabled=True)
-    team_info = forms.CharField(label="Mannschaft", required=False, disabled=True)
+    competition_info = forms.CharField(label="Wettkampf", required=False, disabled=True, widget=ReadOnlyText)
+    team_info = forms.CharField(label="Mannschaft", required=False, disabled=True, widget=ReadOnlyText)
     # An empty field counts as 0, but at least one must be filled in (§5.1, rules.parse_routine_scores).
     difficulty = forms.CharField(label="D", required=False)
     execution = forms.CharField(label="E", required=False)
     neutral = forms.CharField(label="Neutrale Abzüge", required=False)
     total = forms.CharField(
-        label="Gesamt", required=False, disabled=True, help_text="D + E − neutrale Abzüge, mindestens 0"
+        label="Gesamt", required=False, disabled=True, widget=ReadOnlyText,
+        help_text="D + E − neutrale Abzüge, mindestens 0",
     )
 
     preset_team: str | None = None  # set by RoutineAdmin.get_form from the request
@@ -714,7 +797,18 @@ class RoutineForm(forms.ModelForm):
         for gymnast in gymnasts:
             groups.setdefault(gymnast.team.name, []).append((gymnast.pk, gymnast.name))
         field.choices = [("", "---------"), *groups.items()]
-        field.widget.attrs["data-genders"] = json.dumps({str(g.pk): g.gender for g in gymnasts})
+        # The admin wraps the select (RelatedFieldWidgetWrapper); the data belongs on the select itself.
+        select = getattr(field.widget, "widget", field.widget)
+        select.attrs["data-genders"] = json.dumps({str(g.pk): g.gender for g in gymnasts})
+        # The routine limit per team and apparatus (§4.2), shown next to the apparatus before saving.
+        select.attrs["data-teams"] = json.dumps({str(g.pk): [g.team_id, g.team.name] for g in gymnasts})
+        counts: dict[str, int] = {}
+        for team_id, apparatus in Routine.objects.filter(gymnast__in=gymnasts).values_list("gymnast__team_id", "apparatus"):
+            counts[f"{team_id}:{apparatus}"] = counts.get(f"{team_id}:{apparatus}", 0) + 1
+        self.fields["apparatus"].widget.attrs["data-counts"] = json.dumps(counts)
+        self.fields["apparatus"].widget.attrs["data-max"] = str(rules.MAX_ROUTINES_PER_TEAM_APPARATUS)
+        if editing:
+            self.fields["apparatus"].widget.attrs["data-own"] = f"{self.instance.gymnast.team_id}:{self.instance.apparatus}"
         self.fields["apparatus"].widget.attrs["data-genders"] = json.dumps(
             {apparatus.value: apparatus.gender.value for apparatus in Apparatus}
         )
@@ -771,7 +865,7 @@ class RoutineAdmin(admin.ModelAdmin):
 
     form = RoutineForm
     list_display = ["gymnast", "team", "apparatus", "rotation", "d", "e", "nd", "total_display"]
-    list_filter = [competition_filter("gymnast__team__competition"), "apparatus", "gymnast__team"]
+    list_filter = [competition_filter("gymnast__team__competition"), "apparatus", RoutineTeamFilter]
     search_fields = ["gymnast__name", "gymnast__team__name"]
     list_select_related = ["gymnast__team"]
 

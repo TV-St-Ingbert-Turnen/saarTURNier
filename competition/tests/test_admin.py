@@ -10,8 +10,8 @@ from django.contrib.auth import get_user_model
 from django.urls import reverse
 
 from competition import services
-from competition.models import JudgesPanel, Routine, Team
-from competition.rules import Apparatus, Gender
+from competition.models import Competition, JudgesPanel, Routine, Team
+from competition.rules import Apparatus, CompetitionState, Gender
 from competition.tests.conftest import make_competition, make_gymnast
 
 pytestmark = pytest.mark.django_db
@@ -58,9 +58,50 @@ def test_admin_labels_are_german(organizer_client, ready_competition):
     assert ">Ausführen<" in content and ">Run<" not in content
 
 
-@pytest.mark.parametrize("model", ["competition", "team"])
-def test_admin_add_pages_load(organizer_client, ready_competition, model):
-    assert organizer_client.get(reverse(f"admin:competition_{model}_add")).status_code == 200
+def test_admin_add_pages_load(organizer_client, ready_competition):
+    assert organizer_client.get(reverse("admin:competition_team_add")).status_code == 200
+
+
+def test_add_and_bulk_delete_are_offered_only_where_they_can_succeed(organizer_client, ready_competition):
+    """No dead ends (§1, §4.1): a second competition, teams after the start, deleting started ones."""
+    competition_add = reverse("admin:competition_competition_add")
+    assert organizer_client.get(competition_add).status_code == 403  # one competition at a time
+    teams = reverse("admin:competition_team_changelist")
+    assert "delete_selected" in organizer_client.get(teams).content.decode()
+    services.start_competition(ready_competition)
+    assert organizer_client.get(reverse("admin:competition_team_add")).status_code == 403
+    content = organizer_client.get(teams).content.decode()
+    assert "delete_selected" not in content and reverse("admin:competition_team_add") not in content
+    team = ready_competition.teams.first()
+    response = organizer_client.post(teams, {"action": "delete_selected", "_selected_action": [team.pk], "post": "yes"})
+    assert response.status_code != 302 or Team.objects.filter(pk=team.pk).exists()
+    assert Team.objects.filter(pk=team.pk).exists()
+    Competition.objects.filter(pk=ready_competition.pk).update(state=CompetitionState.ARCHIVED)
+    assert organizer_client.get(competition_add).status_code == 200
+
+
+def test_the_admin_home_names_the_current_competition(organizer_client, ready_competition):
+    content = organizer_client.get(reverse("admin:index")).content.decode()
+    assert "Aktueller Wettkampf" in content and ready_competition.name in content
+    assert reverse("competition:control") in content and "Neueste Aktionen" not in content
+
+
+def test_routine_list_filters_by_the_teams_of_the_chosen_competition(organizer_client, ready_competition):
+    other = Competition.objects.create(name="Alt", date="2020-01-01", num_groups=1, state=CompetitionState.ARCHIVED)
+    Team.objects.create(competition=other, name="Nur im Archiv", group=1)
+    url = reverse("admin:competition_routine_changelist")
+    content = organizer_client.get(url).content.decode()
+    assert ready_competition.teams.first().name in content and "Nur im Archiv" not in content
+    assert "Nur im Archiv" in organizer_client.get(f"{url}?competition={other.pk}").content.decode()
+
+
+def test_routine_form_shows_read_only_values_as_text_and_the_routine_limit(organizer_client, running_competition):
+    content = organizer_client.get(reverse("admin:competition_routine_add")).content.decode()
+    assert '<output name="total" id="id_total" class="readonly-value">' in content
+    assert 'data-counts="{}"' in content and 'data-max="3"' in content
+    # On the select itself, not on the admin's wrapper around it (routine_form.js reads them there).
+    assert re.search(r'<select name="gymnast"[^>]*data-genders=', content)
+    assert re.search(r'<select name="gymnast"[^>]*data-teams=', content)
 
 
 def test_competition_page_shows_readiness_and_panels(organizer_client, ready_competition):
