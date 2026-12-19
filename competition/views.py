@@ -73,6 +73,13 @@ class TabletStatus:
     ok: bool
     may_hold_scores: bool = False  # offline or with unsent scores: completing now may reject some
 
+    @property
+    def level(self) -> str:
+        """ok, idle (not logged in yet: a normal state before the panel starts) or warn."""
+        if self.ok:
+            return "ok"
+        return "warn" if self.may_hold_scores else "idle"
+
 
 def tablet_status(panel: JudgesPanel | None, now: datetime) -> TabletStatus | None:
     if panel is None:

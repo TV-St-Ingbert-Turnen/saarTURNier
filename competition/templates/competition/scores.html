@@ -37,13 +37,15 @@
     <strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge).
     <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät), <span class="dropped-sample">grau</span>: gestrichen.
     <span class="unpublished-sample">Hinterlegt</span>: noch nicht veröffentlicht.
+    <span class="future-sample">Gestrichelt</span>: Durchgang hat noch nicht begonnen.
+    Änderungen an veröffentlichten Wertungen sind sofort öffentlich.
     DG 1–4: Durchgang.
     {% if running %}Speichern mit Enter oder beim Verlassen der Zelle; alle Felder leeren löscht die Übung; Esc verwirft.{% endif %}
   </p>
 {% endif %}
 
 {# Refreshed every 2 seconds (§10), but not while a cell has unsaved input (see score_sheet.js). #}
-<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s [window.scoreSheetIdle ? scoreSheetIdle() : true]"
+<div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 2s [window.scoreSheetIdle ? scoreSheetIdle() : true], refresh"
      hx-select="#live" hx-swap="outerHTML">
   {% for sheet in sheets %}
     <section class="card team-sheet" id="team-{{ sheet.team.pk }}">
@@ -60,7 +62,7 @@
                 {% for apparatus, count in section.headers %}<th>{{ apparatus.short_label }} <small>{{ count }}</small></th>{% endfor %}
               </tr>
               {% for row in section.rows %}
-                <tr>
+                <tr class="gymnast">
                   <th class="name">{{ row.gymnast.name }}</th>
                   {% for cell in row.cells %}{% include "competition/_score_cell.html" %}{% endfor %}
                 </tr>

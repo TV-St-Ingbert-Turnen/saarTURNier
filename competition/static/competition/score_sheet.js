@@ -1,5 +1,7 @@
 // Score sheet for organizers: live total per cell, save a cell when leaving it, and
-// pause the 2-second refresh while a cell has unsaved input. Needs scores.js and htmx.
+// pause the 2-second refresh while a cell has unsaved input. A saved cell lights up briefly
+// and the page refreshes at once, so counting marks and totals follow. Editing a published
+// score says that the change is public at once. Needs scores.js and htmx.
 (function () {
   "use strict";
 
@@ -27,6 +29,8 @@
     for (const input of inputs(form)) input.value = input.dataset.original;
     cellOf(form).classList.remove("dirty");
     clearError(form);
+    const note = form.querySelector(".cell-note");
+    if (note) note.remove();
     updateTotal(form);
   }
 
@@ -34,11 +38,44 @@
   function save(form) {
     const cell = cellOf(form);
     const empty = inputs(form).every((input) => input.value.trim() === "");
-    if (empty && cell.dataset.hasRoutine && !window.confirm("Übung löschen?")) {
-      revert(form);
-      return;
+    if (empty && cell.dataset.hasRoutine) {
+      const question = `Übung von ${cell.dataset.label} löschen?` +
+        (cell.dataset.published ? " Sie ist veröffentlicht; die öffentlichen Ergebnisse ändern sich sofort." : "");
+      if (!window.confirm(question)) {
+        revert(form);
+        return;
+      }
     }
     htmx.trigger(form, "save");
+  }
+
+  // A published score that is changed shows up in the public views at once (§7.2): say so.
+  function notePublished(form) {
+    const cell = cellOf(form);
+    if (!cell.dataset.published || form.querySelector(".cell-note")) return;
+    const note = document.createElement("p");
+    note.className = "cell-note";
+    note.textContent = "Veröffentlicht: Änderung ist sofort öffentlich.";
+    form.append(note);
+  }
+
+  // "Gespeichert": the cell lights up for a moment. The refresh right after replaces the cell,
+  // so the animation goes on in the new one where it was.
+  const FLASH_MS = 1600;
+  let flash = null;
+
+  function showFlash() {
+    if (!flash) return;
+    const elapsed = Date.now() - flash.start;
+    const cell = document.getElementById(flash.id);
+    if (elapsed >= FLASH_MS) {
+      flash = null;
+      return;
+    }
+    if (cell && !cell.classList.contains("has-error")) {
+      cell.style.animationDelay = `-${elapsed}ms`;
+      cell.classList.add("saved");
+    }
   }
 
   // No refresh while something is typed but not saved; also used by hx-trigger on #live.
@@ -52,6 +89,7 @@
     cellOf(form).classList.add("dirty");
     clearError(form);
     updateTotal(form);
+    notePublished(form);
   });
 
   document.addEventListener("focusout", function (event) {
@@ -71,6 +109,21 @@
       save(form);
     }
   });
+
+  // A saved cell: its response replaces the form's cell, so htmx's later events fire on a form
+  // that is no longer in the page. Take note before the swap, light the new cell up after it.
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    const isSave = event.detail.requestConfig && event.detail.requestConfig.verb === "post";
+    const cell = isSave && cellOf(event.detail.elt);
+    if (!cell || !event.detail.shouldSwap || event.detail.xhr.responseText.includes("has-error")) return;
+    flash = { id: cell.id, start: Date.now() };
+    requestAnimationFrame(function () {
+      showFlash();
+      const live = document.getElementById("live");
+      if (live) htmx.trigger(live, "refresh");  // counting marks and totals follow at once
+    });
+  });
+  document.addEventListener("htmx:afterSwap", showFlash);
 
   // A refresh that was already on its way must not overwrite input typed meanwhile.
   document.addEventListener("htmx:beforeSwap", function (event) {

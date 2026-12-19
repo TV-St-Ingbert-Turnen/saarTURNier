@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{% static 'competition/app.css' %}">
   <script src="{% static 'competition/theme.js' %}"></script>
   <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'competition/live_status.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -26,9 +27,12 @@
     <button type="button" class="theme-toggle" title="Darstellung" aria-label="Darstellung wechseln">◐</button>
   </header>
   <main>
+    {# When the page last reached the server (live_status.js); outside the refreshed part. #}
+    <p class="live-status organizer-status"><span class="fresh" data-fresh>Stand {% now "H:i:s" %}</span></p>
+    {# Messages can be closed, and go by themselves when the active rotation changes (live_status.js). #}
     {% if messages %}
       <ul class="messages">
-        {% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}
+        {% for message in messages %}<li class="{{ message.tags }}"><span>{{ message }}</span> <button type="button" class="link close-message">Schließen</button></li>{% endfor %}
       </ul>
     {% endif %}
     {% block content %}{% endblock %}

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{% static 'competition/app.css' %}">
   <script src="{% static 'competition/theme.js' %}"></script>
   <script src="{% static 'competition/vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'competition/live_status.js' %}" defer></script>
   <script src="{% static 'competition/public.js' %}" defer></script>
 </head>
 <body class="public" data-pair="1">
@@ -33,7 +34,7 @@
         {% if archived %}<span class="badge state-archived">Archiv</span>{% endif %}
       </div>
       {% if not archived %}
-        {# Whether a rotation is running, and when the page last reached the server (public.js keeps the time current). #}
+        {# Whether a rotation is running, and when the page last reached the server (live_status.js keeps the time current). #}
         <p class="live-status">{% if active_rotation %}<strong>Durchgang {{ active_rotation }} läuft</strong> · Ergebnisse erscheinen, sobald er beendet ist · {% endif %}<span class="fresh" data-fresh>Stand {% now "H:i:s" %}</span></p>
       {% endif %}
       <div class="filters">{% block filters %}{% endblock %}</div>

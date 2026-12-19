@@ -132,7 +132,7 @@ def test_active_rotation_shows_apparatus_states_and_counts(organizer, running_co
 def test_controls_keep_their_ids_so_the_focus_survives_the_refresh(organizer, running_competition):
     services.complete_apparatus(running_competition, Apparatus.FLOOR_MEN)
     content = organizer.get(reverse("competition:control")).content.decode()
-    for control_id in ("end-rotation", "complete-FX_W", "reopen-FX_M", "open-FX_W", "admin-link"):
+    for control_id in ("end-rotation", "complete-FX_W", "reopen-FX_M", "open-FX_W"):
         assert f'id="{control_id}"' in content
 
 
@@ -278,8 +278,31 @@ def test_women_come_first_under_their_own_apparatus(organizer, running_competiti
     assert cells[("Max", 3)].rotation == 4  # group 1: pair 4 in rotation 4
     content = response.content.decode()
     assert "{#" not in content and "#}" not in content  # no template comment leaks into the page
-    assert '<span class="fields"><label><span>D</span><input' in content.replace("\n", "").replace("  ", "")
+    assert '<span class="fields"><label><span aria-hidden="true">D</span><input' in content.replace("\n", "").replace("  ", "")
     assert content.index("Stufenbarren") < content.index("Reck")
+
+
+def test_cells_of_later_rotations_look_apart_and_inputs_name_gymnast_and_apparatus(organizer, running_competition):
+    team = running_competition.teams.get(group=1)
+    make_gymnast(team, Gender.WOMEN, name="Eva")
+    response = organizer.get(reverse("competition:scores"))
+    cells, _ = _cells(response, team)
+    assert not cells[("Eva", 0)].future and cells[("Eva", 1)].future  # rotation 1 runs; vault comes in 2
+    content = response.content.decode()
+    assert 'aria-label="Eva, Boden (weiblich), D"' in content
+    assert 'data-label="Eva am Boden (weiblich)"' in content
+    assert "Änderungen an veröffentlichten Wertungen sind sofort öffentlich" in content
+    assert 'hx-trigger="every 2s [window.scoreSheetIdle ? scoreSheetIdle() : true], refresh"' in content
+
+
+def test_organizer_pages_say_when_they_were_updated_and_messages_can_be_closed(organizer, running_competition):
+    content = organizer.get(reverse("competition:control")).content.decode()
+    assert '<span class="fresh" data-fresh>Stand ' in content and "competition/live_status.js" in content
+    assert 'data-rotation="1"' in content  # live_status.js removes messages when it changes
+    assert '<span class="badge state-badge state-running">' in content  # the state next to the name
+    response = post(organizer, "end_rotation", rotation=1)  # rejected: apparatus are still open
+    assert messages_of(response)
+    assert 'class="link close-message">Schließen</button>' in response.content.decode()
 
 
 def test_a_team_with_only_men_has_no_women_section(organizer, running_competition):
@@ -480,7 +503,8 @@ def test_open_apparatus_show_their_tablet_status(organizer, running_competition)
     assert '<p class="tablet-status ok">Tablet verbunden</p>' in content
     assert "Tablet verbunden, 2 Wertungen noch nicht gesendet" in content
     assert "Tablet ohne Verbindung seit" in content
-    assert "Tablet noch nicht angemeldet" in content  # the men's vault panel
+    # A tablet that has not logged in yet is a normal state before the panel starts: not red.
+    assert '<p class="tablet-status idle">Tablet noch nicht angemeldet</p>' in content  # the men's vault panel
     # Completing in place of a panel whose tablet may still hold scores warns first; a tablet
     # that never logged in holds none.
     assert content.count("Achtung: Tablet") == 2

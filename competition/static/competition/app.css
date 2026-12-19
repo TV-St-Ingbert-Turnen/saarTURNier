@@ -94,11 +94,14 @@ button.link { background: none; border: none; padding: 0; }
 .badge { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem; background: var(--idle-bg); }
 .badge.apparatus-open, .badge.rotation-active, .badge.state-running { background: var(--open-bg); color: var(--open); }
 .badge.apparatus-completed, .badge.rotation-completed { background: var(--ok-bg); color: var(--ok); }
+.competition-title .state-badge { font-size: 0.95rem; font-weight: 600; vertical-align: middle; margin-left: 0.3rem; }
 .state-archived { background: var(--idle-bg); }
 
 .messages { list-style: none; padding: 0; margin: 0 0 1rem; }
 .messages li { padding: 0.6rem 0.9rem; border-radius: 6px; margin-bottom: 0.4rem; background: var(--ok-bg); color: var(--ok); }
 .messages li.error { background: var(--error-bg); color: var(--error); }
+.messages li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.messages .close-message { color: inherit; text-decoration: underline; min-height: 2.75rem; }
 .problems { color: var(--error); }
 
 .pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; }
@@ -113,6 +116,7 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }
 .schedule tr.rotation-active { background: var(--open-bg); }
 .schedule th, .schedule td { white-space: nowrap; }
+.schedule tr.rotation-active .badge { background: var(--card); font-weight: 600; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.5rem 0 1rem; }
 .filters select { font: inherit; padding: 0.3rem; margin-left: 0.3rem; }
@@ -133,6 +137,15 @@ table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-al
 .cell { position: relative; min-width: 7.5rem; padding: 0.3rem 0.4rem 0.3rem; text-align: right; font-variant-numeric: tabular-nums; }
 .cell.filtered { background: var(--filtered-bg); }
 .cell.unpublished { background: var(--open-bg); }
+/* Rotation not started yet: a routine may be added, but the cell does not look like the current ones */
+.cell.future { background: var(--filtered-bg); }
+.cell.future input { background: transparent; border-style: dashed; }
+.future-sample { border: 1px dashed var(--border); padding: 0 0.3rem; color: var(--text); }
+.cell-note { margin: 0.2rem 0 0; color: var(--primary-strong); font-size: 0.8rem; text-align: left; white-space: normal; max-width: 12rem; }
+/* "Gespeichert": the cell lights up green and fades back */
+@keyframes cell-saved { from { background-color: var(--ok-bg); box-shadow: inset 0 0 0 2px var(--ok); } to { background-color: transparent; box-shadow: inset 0 0 0 2px transparent; } }
+.cell.saved { animation: cell-saved 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cell.saved { animation-duration: 0.01s; } }
 /* Compact cell, public and organizer alike: the total on top, D, E and ND in one small line below. */
 .cell .total { display: block; font-size: 1.05rem; font-weight: 400; min-height: 1.4em; }
 .cell .parts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 0.5rem; font-size: 0.78rem; color: var(--muted); }
@@ -147,6 +160,11 @@ table.sheet .cell:not(.counting) .total { color: var(--muted); }
 .live-status { margin: -0.25rem 0 0.75rem; color: var(--muted); font-size: 0.95rem; }
 .live-status strong { color: var(--text); }
 .live-status .fresh.stale { color: var(--error); font-weight: 700; }
+.organizer-status { margin: 0 0 0.5rem; text-align: right; font-size: 0.85rem; }
+/* No contact for 30 s: the line sticks to the bottom of the screen, so it is seen wherever one reads */
+.live-status.stale { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; margin: 0; padding: 0.7rem 1rem; text-align: left;
+  background: var(--error-bg); color: var(--error); border-top: 1px solid var(--error); }
+.live-status.stale strong { color: var(--error); }
 .rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
 .score-cell { margin: 0; }
 .score-cell .fields { display: flex; justify-content: flex-end; gap: 0.25rem; }
@@ -211,6 +229,7 @@ button.outline { background: transparent; border: 2px solid var(--text); font-we
 .tablet-status.ok::before { content: "●"; color: var(--ok); margin-right: 0.3rem; }
 .tablet-status.warn { color: var(--error); font-weight: 600; }
 .tablet-status.warn::before { content: "●"; margin-right: 0.3rem; }
+.tablet-status.idle::before { content: "○"; margin-right: 0.3rem; }
 dialog.entry { background: var(--card); color: var(--text); border: none; border-radius: 10px; padding: 1.2rem; width: min(30rem, 94vw); }
 dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 .entry-fields { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }

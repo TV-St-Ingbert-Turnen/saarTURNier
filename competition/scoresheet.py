@@ -22,6 +22,7 @@ class Cell:
     routine: Routine | None = None
     rotation: int | None = None
     published: bool = False
+    future: bool = False  # its rotation has not started yet
     counting: bool = False
     visible: bool = True  # False: outside the selected rotation
     editable: bool = False
@@ -83,6 +84,7 @@ def make_cell(
     status = competition.status
     cell.rotation = rules.rotation_of_routine(gymnast.team.group, apparatus)
     cell.published = cell.rotation <= status.latest_published_rotation
+    cell.future = cell.rotation > (status.active_rotation or status.latest_published_rotation)
     cell.counting = routine is not None and routine.pk in counting
     cell.visible = rotation_filter is None or cell.rotation == rotation_filter
     cell.editable = competition.state == rules.CompetitionState.RUNNING and cell.visible

@@ -8,12 +8,11 @@
 {% else %}
 {# Refreshed every 2 seconds (§10); the server renders the whole page, htmx swaps this part. #}
 {# Every control in it has a fixed id, so that htmx keeps the keyboard focus across a swap. #}
-<div id="live" hx-get="{% url 'competition:control' %}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML">
-  <div class="title-row">
-    <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
-    <span class="badge state-{{ competition.state|lower }}">{{ state_label }}</span>
-  </div>
-  <p class="links"><a id="admin-link" href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a></p>
+<div id="live" hx-get="{% url 'competition:control' %}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML"
+     data-rotation="{{ active_rotation|default:'' }}">
+  {# The state next to the name; the competition's admin page is one click away under "Verwaltung". #}
+  <h1 class="competition-title">{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small>
+    <span class="badge state-badge state-{{ competition.state|lower }}">{{ state_label }}</span></h1>
 
   {% if competition.state == "SETUP" %}
     <section class="card">
@@ -69,7 +68,7 @@
                   <span class="badge apparatus-{{ item.state|lower }}">{{ item.state_label }}</span>
                 </div>
                 <p class="meta">{{ item.panel }}</p>
-                {% if item.tablet and item.state == "OPEN" %}<p class="tablet-status {{ item.tablet.ok|yesno:'ok,warn' }}">{{ item.tablet.text }}</p>{% endif %}
+                {% if item.tablet and item.state == "OPEN" %}<p class="tablet-status {{ item.tablet.level }}">{{ item.tablet.text }}</p>{% endif %}
                 <ul class="counts">
                   {% for team, count in item.counts %}<li>{{ team }}: {{ count }} von {{ max_routines }}</li>{% endfor %}
                 </ul>
