@@ -350,7 +350,7 @@ def test_pages_offer_the_theme_switch(client, running_competition):
 def test_pages_say_which_rotation_is_running_and_when_they_were_updated(client, running_competition, teams):
     for name in ("public_ranking", "public_individual", "public_progress"):
         content = client.get(_url(name, running_competition)).content.decode()
-        assert "<strong>Durchgang 1 läuft</strong> · seine Ergebnisse erscheinen, sobald er beendet ist" in content
+        assert "<strong>Durchgang 1 läuft</strong> · Ergebnisse erscheinen, sobald er beendet ist" in content
         assert '<span class="fresh" data-fresh>Stand ' in content  # public.js keeps the time current
     competition = _end_rotation(running_competition)
     content = client.get(_url("public_ranking", competition)).content.decode()

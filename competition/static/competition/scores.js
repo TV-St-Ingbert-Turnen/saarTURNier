@@ -22,12 +22,12 @@ window.saarScores = (function () {
     return (thousandths / SCALE).toFixed(DECIMALS);
   }
 
-  // The total as text for display, or "" while D or E is missing.
+  // The total as text for display, or "" while nothing is entered. An empty value counts as 0 (§5.1).
   function totalText(dText, eText, ndText) {
-    const d = parse(dText);
-    const e = parse(eText);
-    const nd = parse(ndText) ?? 0;
-    if (d === null || e === null) return "";
+    if ([dText, eText, ndText].every((text) => !String(text ?? "").trim())) return "";
+    const d = parse(String(dText ?? "")) ?? 0;
+    const e = parse(String(eText ?? "")) ?? 0;
+    const nd = parse(String(ndText ?? "")) ?? 0;
     if ([d, e, nd].some(Number.isNaN)) return "ungültig";
     if (e > MAX_EXECUTION) return "E > 10";
     return format(Math.max(0, d + e - nd));

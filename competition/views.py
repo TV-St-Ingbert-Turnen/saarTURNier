@@ -388,15 +388,13 @@ def save_cell(request: HttpRequest) -> HttpResponse:
             if routine is not None:
                 services.delete_routine(routine)
                 routine = None
-        elif d is None or e is None:
-            raise RuleViolation("Bitte D und E angeben (alle Felder leeren löscht die Übung).")
-        else:
+        else:  # an empty field counts as 0 (§5.1)
             routine = services.save_routine(
                 routine_id=routine.pk if routine else uuid.uuid4(),
                 gymnast=gymnast,
                 apparatus=apparatus,
-                difficulty=d,
-                execution=e,
+                difficulty=d or 0,
+                execution=e or 0,
                 neutral=nd or 0,
             )
     except RuleViolation as violation:

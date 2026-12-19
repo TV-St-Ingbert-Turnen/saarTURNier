@@ -158,6 +158,15 @@ def test_a_score_is_saved_and_resending_it_changes_nothing(judge, running_compet
     assert str(routine.pk) == routine_id and routine.total == 11650
 
 
+def test_empty_values_count_as_zero(judge, running_competition):
+    """D, E and neutral deductions may all be 0, so one entered value is enough (§5.1)."""
+    gymnast = gymnast_on_floor(running_competition)
+    response, data = submit(judge, gymnast=gymnast.pk, d="", e="8,5", nd="")
+    assert response.status_code == 200 and data["total"] == "8.50"
+    routine = Routine.objects.get()
+    assert (routine.difficulty, routine.execution, routine.neutral) == (0, 8500, 0)
+
+
 def test_a_second_submission_for_the_same_gymnast_updates_the_routine(judge, running_competition):
     """E.g. the tablet was reloaded offline and the score entered again with a new id."""
     gymnast = gymnast_on_floor(running_competition)
@@ -182,7 +191,7 @@ def test_deleting_a_routine_twice_is_harmless(judge, running_competition):
         ({"apparatus": "VT_W"}, "wertet in Durchgang 1 nicht"),  # another pair
         ({"rotation": 2}, "nicht mehr aktiv"),  # stale page
         ({"e": "10.5"}, "zwischen 0 und 10"),
-        ({"e": ""}, "E fehlt"),
+        ({"d": "", "e": " ", "nd": ""}, "mindestens einen Wert"),
         ({"d": "3.123"}, "Nachkommastellen"),
     ],
 )

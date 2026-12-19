@@ -116,8 +116,9 @@
     <h2 id="entry-name"></h2>
     <p id="entry-team" class="muted"></p>
     <div class="entry-fields">
-      <label>D<input name="d" inputmode="decimal" enterkeyhint="next"></label>
-      <label>E<input name="e" inputmode="decimal" enterkeyhint="next"></label>
+      {# Empty counts as 0; Enter saves from any field, so the key says "done", not "Weiter". #}
+      <label>D<input name="d" inputmode="decimal" placeholder="0" enterkeyhint="done"></label>
+      <label>E<input name="e" inputmode="decimal" placeholder="0" enterkeyhint="done"></label>
       <label>ND<input name="nd" inputmode="decimal" placeholder="0" enterkeyhint="done"></label>
     </div>
     <p class="entry-total">Gesamt <output id="entry-total">–</output></p>

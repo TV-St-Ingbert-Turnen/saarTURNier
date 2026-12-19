@@ -27,7 +27,7 @@ from django.views.decorators.http import require_POST
 
 from competition import rules, services, tablet
 from competition.models import JudgesPanel
-from competition.rules import Apparatus, CompetitionState, RuleViolation, ScoreField
+from competition.rules import Apparatus, CompetitionState, RuleViolation
 
 LOGIN_URL = reverse_lazy("competition:judge_login")
 
@@ -148,15 +148,6 @@ def tablet_page(request: HttpRequest) -> HttpResponse:
     return render(request, "competition/tablet.html", {"view": tablet.tablet_state(request.panel)})
 
 
-def _score(data: dict, name: str, score_field: ScoreField, required: bool = True) -> int:
-    text = str(data.get(name) or "").strip()
-    if not text:
-        if required:
-            raise RuleViolation(f"{score_field} fehlt.")
-        return 0
-    return rules.parse_score(text, score_field)
-
-
 @require_POST
 @judges_panel_required
 def submit(request: HttpRequest) -> JsonResponse:
@@ -171,15 +162,16 @@ def submit(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": "Ungültige Übermittlung."}, status=400)
     try:
         if operation == "save":
+            difficulty, execution, neutral = rules.parse_routine_scores(data.get("d"), data.get("e"), data.get("nd"))
             routine = services.judge_save_routine(
                 request.panel,
                 routine_id=uuid.UUID(str(data.get("id"))),
                 gymnast_id=gymnast_id,
                 apparatus=apparatus,
                 rotation=rotation,
-                difficulty=_score(data, "d", ScoreField.DIFFICULTY),
-                execution=_score(data, "e", ScoreField.EXECUTION),
-                neutral=_score(data, "nd", ScoreField.NEUTRAL, required=False),
+                difficulty=difficulty,
+                execution=execution,
+                neutral=neutral,
             )
             return JsonResponse({"ok": True, "id": str(routine.pk), "total": rules.format_score(routine.total)})
         if operation == "delete":

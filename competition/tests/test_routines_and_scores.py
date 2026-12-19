@@ -10,6 +10,7 @@ from competition.rules import (
     check_gymnast_deletable,
     check_routine_allowed,
     format_score,
+    parse_routine_scores,
     parse_score,
     routine_total,
 )
@@ -57,6 +58,16 @@ def test_parse_score_rejects_invalid_input(text):
     with pytest.raises(RuleViolation):
         parse_score(text, ScoreField.DIFFICULTY)
 
+
+
+def test_empty_routine_inputs_count_as_zero_but_one_is_needed():
+    """D, E and neutral deductions may all be 0, so one entered value is enough (§5.1)."""
+    assert parse_routine_scores("", "8,5", "") == (0, 8500, 0)
+    assert parse_routine_scores("0", "", None) == (0, 0, 0)
+    with pytest.raises(RuleViolation, match="mindestens einen Wert"):
+        parse_routine_scores("", " ", None)
+    with pytest.raises(RuleViolation, match="Nachkommastellen"):
+        parse_routine_scores("", "8.755", "")
 
 def test_total_is_d_plus_e_minus_neutral():
     assert routine_total(3000, 8800, 0) == 11800

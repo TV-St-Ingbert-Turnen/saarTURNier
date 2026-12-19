@@ -673,9 +673,10 @@ class RoutineForm(forms.ModelForm):
 
     competition_info = forms.CharField(label="Wettkampf", required=False, disabled=True)
     team_info = forms.CharField(label="Mannschaft", required=False, disabled=True)
-    difficulty = forms.CharField(label="D")
-    execution = forms.CharField(label="E")
-    neutral = forms.CharField(label="Neutrale Abzüge", initial="0")
+    # An empty field counts as 0, but at least one must be filled in (§5.1, rules.parse_routine_scores).
+    difficulty = forms.CharField(label="D", required=False)
+    execution = forms.CharField(label="E", required=False)
+    neutral = forms.CharField(label="Neutrale Abzüge", required=False)
     total = forms.CharField(
         label="Gesamt", required=False, disabled=True, help_text="D + E − neutrale Abzüge, mindestens 0"
     )
@@ -734,11 +735,14 @@ class RoutineForm(forms.ModelForm):
             return Gymnast.objects.filter(pk=gymnast_id).first()
         return None
 
-    def _parse(self, name: str, score_field: ScoreField) -> int:
-        try:
-            return rules.parse_score(self.cleaned_data[name], score_field)
-        except RuleViolation as error:
-            raise forms.ValidationError(str(error)) from None
+    def _parse(self, name: str, score_field: ScoreField) -> str:
+        text = self.cleaned_data[name].strip()
+        if text:
+            try:
+                rules.parse_score(text, score_field)
+            except RuleViolation as error:
+                raise forms.ValidationError(str(error)) from None
+        return text
 
     def clean_difficulty(self):
         return self._parse("difficulty", ScoreField.DIFFICULTY)
@@ -748,6 +752,17 @@ class RoutineForm(forms.ModelForm):
 
     def clean_neutral(self):
         return self._parse("neutral", ScoreField.NEUTRAL)
+
+    def clean(self):
+        cleaned = super().clean()
+        names = ("difficulty", "execution", "neutral")
+        if all(name in cleaned for name in names):  # each one valid on its own
+            try:
+                scores = rules.parse_routine_scores(*(cleaned[name] for name in names))
+            except RuleViolation as error:
+                raise forms.ValidationError(str(error)) from None
+            cleaned.update(zip(names, scores))
+        return cleaned
 
 
 @admin.register(Routine)

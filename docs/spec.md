@@ -13,6 +13,7 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 - **v1.25**
   - Organizers see which apparatus still keep the active rotation from ending, each with a link to it. When they complete an apparatus in place of a judges panel whose tablet is disconnected or has unsent scores, the confirmation warns that those scores will be rejected (§2.3).
   - The public views of a competition that is not archived say which rotation is running (its results appear once it ends) and when the page last reached the server; after about 30 seconds without contact they say that the results may not be current (§10).
+  - An empty score input counts as 0; at least one of D, E and neutral deductions must be entered (§5.1).
 - **v1.24**
   - Two possible future features: a top scorer per competition, and importing the results of earlier competitions from 2015 onwards (§11).
 - **v1.23**
@@ -293,6 +294,7 @@ Each routine has:
 
 Input rules:
 - All values are entered with **2 decimals** (3 decimals may be needed later; to be decided)
+- An empty value counts as 0, since D, E and neutral deductions may all be 0; at least one of the three must be entered
 - D ≥ 0
 - 0 ≤ E ≤ 10
 - Neutral deductions ≥ 0

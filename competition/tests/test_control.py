@@ -356,7 +356,6 @@ def test_emptying_a_cell_deletes_the_routine(organizer, running_competition):
     ("values", "message"),
     [
         (("3", "10.5", ""), "E muss zwischen 0 und 10"),
-        (("3", "", ""), "Bitte D und E angeben"),
         (("3", "8.255", ""), "höchstens 2 Nachkommastellen"),
         (("abc", "8", ""), "keine Zahl"),
     ],
@@ -369,6 +368,13 @@ def test_invalid_input_is_shown_in_the_cell(organizer, running_competition, valu
     assert "has-error" in content
     assert f'value="{values[1]}"' in content  # the typed input is kept
     assert not gymnast.routines.exists()
+
+
+def test_an_empty_field_in_the_sheet_counts_as_zero(organizer, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    save(organizer, gymnast, "FX_W", "3", "", "")
+    routine = gymnast.routines.get()
+    assert (routine.difficulty, routine.execution, routine.neutral, routine.total) == (3000, 0, 0, 3000)
 
 
 def test_routine_limit_applies_in_the_sheet(organizer, running_competition):

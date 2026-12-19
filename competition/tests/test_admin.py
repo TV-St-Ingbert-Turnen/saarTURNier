@@ -176,6 +176,17 @@ def test_routine_scores_are_entered_as_points(organizer_client, running_competit
     assert (routine.difficulty, routine.execution, routine.neutral, routine.total) == (3400, 8250, 100, 11550)
 
 
+def test_routine_form_counts_empty_scores_as_zero_but_needs_one(organizer_client, running_competition):
+    gymnast = make_gymnast(running_competition.teams.first())
+    url = reverse("admin:competition_routine_add")
+    data = {"gymnast": gymnast.pk, "apparatus": "FX_W", "difficulty": "", "execution": "", "neutral": ""}
+    response = organizer_client.post(url, data)
+    assert response.status_code == 200 and "mindestens einen Wert" in response.content.decode()
+    assert organizer_client.post(url, data | {"execution": "9"}).status_code == 302
+    routine = Routine.objects.get()
+    assert (routine.difficulty, routine.execution, routine.neutral) == (0, 9000, 0)
+
+
 # --- Navigation: the competition is the central entity ---------------------------
 
 

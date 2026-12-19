@@ -247,26 +247,16 @@
 
   function check(item) {
     const parse = window.saarScores.parse;
-    if (!item.d || !item.e) return "Bitte D und E eingeben.";
-    if ([item.d, item.e, item.nd].some((value) => Number.isNaN(parse(value)))) {
+    if (!item.d && !item.e && !item.nd) return "Bitte mindestens einen Wert eingeben (D, E oder ND).";  // empty counts as 0
+    if ([item.d, item.e, item.nd].some((value) => value && Number.isNaN(parse(value)))) {
       return "Bitte Zahlen mit höchstens 2 Nachkommastellen eingeben.";
     }
-    if (parse(item.e) > 10000) return "E darf höchstens 10 sein.";
+    if (item.e && parse(item.e) > 10000) return "E darf höchstens 10 sein.";
     return "";
   }
 
   if (form) {
     form.addEventListener("input", updateTotal);
-    // Enter (the keyboard's "Weiter") moves on from D to E to ND; only Enter in ND saves, so a
-    // half-changed score is never saved by accident.
-    form.addEventListener("keydown", function (event) {
-      if (event.key !== "Enter" || event.isComposing) return;
-      const next = { d: "e", e: "nd" }[event.target.name];
-      if (!next) return;
-      event.preventDefault();
-      form.elements[next].focus();
-      form.elements[next].select();
-    });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       const item = submission("save");

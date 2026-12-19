@@ -380,6 +380,20 @@ def parse_score(text: str, score_field: ScoreField) -> int:
     return int(value * SCORE_SCALE)
 
 
+NO_SCORE_ENTERED = "Bitte mindestens einen Wert eingeben (D, E oder ND)."
+
+
+def parse_routine_scores(d_text: str, e_text: str, nd_text: str) -> tuple[int, int, int]:
+    """Parse the three inputs of a routine (§5.1). An empty input counts as 0, since D, E and
+    neutral deductions may all be 0; but at least one of them must be entered."""
+    texts = [str(text or "").strip() for text in (d_text, e_text, nd_text)]
+    if not any(texts):
+        raise RuleViolation(NO_SCORE_ENTERED)
+    fields = (ScoreField.DIFFICULTY, ScoreField.EXECUTION, ScoreField.NEUTRAL)
+    d, e, nd = (parse_score(text, field) if text else 0 for text, field in zip(texts, fields))
+    return d, e, nd
+
+
 # Also the messages of the routine model's database constraints, which check the same ranges.
 DIFFICULTY_NEGATIVE = "D darf nicht negativ sein."
 EXECUTION_OUT_OF_RANGE = "E muss zwischen 0 und 10 liegen."

@@ -52,9 +52,8 @@
         {% endif %}
       </div>
       {% if not ready_to_end %}
-        <p class="hint open-list">Noch offen:
+        <p class="hint open-list">Der Durchgang kann beendet werden, sobald alle Geräte abgeschlossen sind. Noch offen:
           {% for item in open_apparatus %}<a id="open-{{ item.apparatus.value }}" href="#apparatus-{{ item.apparatus.value }}">{{ item.label }}</a>{% if item.tablet.may_hold_scores %} <span class="tablet-status warn">({{ item.tablet.text }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
-          Der Durchgang kann beendet werden, sobald alle Geräte abgeschlossen sind.
         </p>
       {% endif %}
 
