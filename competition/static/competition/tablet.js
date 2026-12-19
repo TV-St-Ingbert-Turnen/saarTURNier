@@ -158,7 +158,7 @@
       button.classList.toggle("pending", Boolean(item));
       if (item) {
         button.querySelector(".score").textContent =
-          item.op === "delete" ? "wird gelöscht" : window.saarScores.totalText(item.d, item.e, item.nd) + " ⇡";
+          item.op === "delete" ? "wird gelöscht" : window.saarScores.totalText(item.d, item.e, item.nd);
       }
     }
     const complete = document.querySelector("#complete-form button");
@@ -257,6 +257,16 @@
 
   if (form) {
     form.addEventListener("input", updateTotal);
+    // Enter (the keyboard's "Weiter") moves on from D to E to ND; only Enter in ND saves, so a
+    // half-changed score is never saved by accident.
+    form.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.isComposing) return;
+      const next = { d: "e", e: "nd" }[event.target.name];
+      if (!next) return;
+      event.preventDefault();
+      form.elements[next].focus();
+      form.elements[next].select();
+    });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       const item = submission("save");
@@ -301,7 +311,7 @@
 
   // --- Refresh and connection -------------------------------------------------------
 
-  // No refresh while the entry dialog is open; used by hx-trigger on #live.
+  // No swap while the entry dialog is open (the poll itself still runs).
   window.tabletIdle = function () {
     return !(dialog && dialog.open);
   };

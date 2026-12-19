@@ -161,11 +161,14 @@ button.danger { color: var(--error); border-color: var(--error); }
 .team-count { font-weight: 700; }
 .gymnasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; }
 button.gymnast { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; min-height: 3.6rem; font-size: 1.1rem; text-align: left; }
-button.gymnast .score { font-variant-numeric: tabular-nums; color: var(--muted); }
+button.gymnast .score { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 button.gymnast.scored { background: var(--ok-bg); border-color: var(--ok); }
 button.gymnast.scored .score { color: var(--ok); font-weight: 700; }
 button.gymnast.pending { background: var(--open-bg); border-color: var(--open); }
 button.gymnast.pending .score { color: var(--open); font-weight: 700; }
+/* The arrow marks a score on its way; in the corner, so the button keeps its size */
+button.gymnast.pending { position: relative; }
+button.gymnast.pending::after { content: "⇡"; position: absolute; top: 0.15rem; right: 0.4rem; font-size: 0.8rem; line-height: 1; color: var(--open); }
 .complete { margin: 1.5rem 0; }
 .outbox { border-color: var(--open); }
 .outbox h2 { font-size: 1rem; }
@@ -214,8 +217,8 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
 
 /* Shown on phones only (below) */
 .pair-line, .pair-tabs, .schedule-narrow { display: none; }
-.pending { display: none; margin: 0.4rem 0 0; color: var(--muted); }
-.pending.shown { display: block; }
+p.pending { display: none; margin: 0.4rem 0 0; color: var(--muted); }
+p.pending.shown { display: block; }
 
 /* Phones: no sideways scrolling for visitors */
 @media (max-width: 600px) {
@@ -246,8 +249,8 @@ dialog.entry::backdrop { background: rgba(0, 0, 0, 0.45); }
   body[data-pair="4"] .sheet.all-pairs :is(tr.gymnast, tbody.section):not(.has-p4),
   body[data-pair="1"] .sheet.all-pairs.todo-p1, body[data-pair="2"] .sheet.all-pairs.todo-p2,
   body[data-pair="3"] .sheet.all-pairs.todo-p3, body[data-pair="4"] .sheet.all-pairs.todo-p4 { display: none; }
-  body[data-pair="1"] .pending.p1, body[data-pair="2"] .pending.p2,
-  body[data-pair="3"] .pending.p3, body[data-pair="4"] .pending.p4 { display: block; }
+  body[data-pair="1"] p.pending.p1, body[data-pair="2"] p.pending.p2,
+  body[data-pair="3"] p.pending.p3, body[data-pair="4"] p.pending.p4 { display: block; }
   .public table.sheet th.name { white-space: normal; width: 55%; }
   .public .cell { min-width: 0; }
   /* Progress: one block per rotation */

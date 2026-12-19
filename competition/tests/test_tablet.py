@@ -110,7 +110,11 @@ def test_tablet_shows_the_apparatus_teams_and_gymnasts_of_the_panels_gender(judg
     content = response.content.decode()
     assert f'data-gymnast="{eva.pk}"' in content
     assert "0 von 3" in content
-    assert 'hx-trigger="every 4s' in content
+    # The poll also runs while the entry dialog is open, so the tablet never looks offline then;
+    # tablet.js only skips the swap.
+    assert 'hx-trigger="every 4s"' in content
+    # Unsent scores are listed below the teams, so the gymnast buttons never move.
+    assert content.index('data-gymnast="') < content.index('id="outbox"') < content.index('id="complete-form"')
 
 
 def test_tablet_before_the_start(client, ready_competition):
@@ -128,6 +132,7 @@ def test_tablet_of_an_idle_panel(client, ready_competition):
     content = client.get(reverse("competition:tablet")).content.decode()
     assert "Pause" in content
     assert "Durchgang 2: Barren" in content
+    assert content.count('id="outbox"') == 1
 
 
 def test_gymnasts_are_blocked_when_the_team_reached_the_limit(judge, running_competition):

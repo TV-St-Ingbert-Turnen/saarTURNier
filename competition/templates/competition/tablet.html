@@ -22,11 +22,9 @@
 {% endblock %}
 
 {% block content %}
-{# Filled by tablet.js from the offline queue: scores not yet sent, and rejected ones. #}
-<section id="outbox" class="card outbox" hidden></section>
-
-{# Refreshed every 4 seconds (§10), but not while the entry dialog is open. #}
-<div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s [window.tabletIdle ? tabletIdle() : true]"
+{# Refreshed every 4 seconds (§10). The poll also runs while the entry dialog is open (tablet.js skips the swap), #}
+{# so that the connection status here and the tablet status on /steuerung/ stay right. #}
+<div id="live" hx-get="{% url 'competition:tablet' %}" hx-trigger="every 4s"
      hx-vals='js:{unsent: window.saarTablet ? saarTablet.unsent() : ""}'
      hx-select="#live" hx-swap="outerHTML"
      data-rotation="{{ view.rotation|default:'' }}" data-apparatus="{{ view.apparatus.value|default:'' }}"
@@ -83,6 +81,10 @@
       <p>In dieser Riege sind keine Mannschaften.</p>
     {% endfor %}
 
+    {# Filled by tablet.js from the offline queue: scores not yet sent, and rejected ones. #}
+    {# Below the teams, so that it never pushes a gymnast button away under a judge's finger. #}
+    <section id="outbox" class="card outbox" hidden></section>
+
     {% if view.editable %}
       <form method="post" action="{% url 'competition:judge_complete' %}" id="complete-form" class="complete"
             data-label="{{ view.apparatus.label }}" data-routines="{{ view.routines }}">
@@ -93,6 +95,10 @@
         <p class="muted">Erst abschließen, wenn alle Übungen gewertet sind. Danach kann nur noch die Wettkampfleitung ändern.</p>
       </form>
     {% endif %}
+  {% endif %}
+  {% if not view.apparatus %}
+    {# The same list on the break and end screens. #}
+    <section id="outbox" class="card outbox" hidden></section>
   {% endif %}
 
   <section class="route">
