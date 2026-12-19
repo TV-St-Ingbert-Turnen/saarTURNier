@@ -22,7 +22,7 @@ Same layout as the public results: the total on top, D, E and ND below it.{% end
 {% else %}
 <td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.routine and not cell.published %} unpublished{% endif %}" id="{{ cell.id }}">
   {% if cell.routine %}
-    <strong class="total">{{ cell.total }}</strong>
+    <strong class="total">{{ cell.total }}{% if cell.counting %}<span class="visually-hidden"> (in der Wertung)</span>{% endif %}</strong>
     <span class="parts"><span><i>D</i> {{ cell.values.d }}</span> <span><i>E</i> {{ cell.values.e }}</span> <span><i>ND</i> {{ cell.values.nd }}</span></span>
   {% endif %}
   {% if cell.error %}<p class="cell-error">{{ cell.error }}</p>{% endif %}

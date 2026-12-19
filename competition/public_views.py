@@ -78,6 +78,7 @@ def _context(request: HttpRequest, competition: Competition, page: str, latest: 
         "rotation_choices": range(1, latest),  # the latest one is the "" option
         "rotation_query": f"?durchgang={rotation_value}" if rotation_value else "",
         "archived": competition.state == CompetitionState.ARCHIVED,
+        "active_rotation": competition.status.active_rotation,  # follows from state and ended rotations (in every ETag)
     }
 
 

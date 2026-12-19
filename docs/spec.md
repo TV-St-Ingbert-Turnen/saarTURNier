@@ -12,6 +12,7 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 - **v1.25**
   - Organizers see which apparatus still keep the active rotation from ending, each with a link to it. When they complete an apparatus in place of a judges panel whose tablet is disconnected or has unsent scores, the confirmation warns that those scores will be rejected (§2.3).
+  - The public views of a competition that is not archived say which rotation is running (its results appear once it ends) and when the page last reached the server; after about 30 seconds without contact they say that the results may not be current (§10).
 - **v1.24**
   - Two possible future features: a top scorer per competition, and importing the results of earlier competitions from 2015 onwards (§11).
 - **v1.23**
@@ -587,6 +588,7 @@ A single public view of where the competition stands. It also serves as the sche
   - rotation readiness (§7.6)
   - rotation completion, publication and the start of the next rotation
 - The **public** sees scores only after publication (§9.1). The public views always show the current state of the published scores. This includes organizer corrections to earlier rotations, which appear with the next refresh like any other change.
+- Until the competition is archived, the public views say which rotation is running (its results appear once it ends) and when the page last reached the server. After about 30 seconds without contact they say that the results may not be current.
 - Polling is sufficient. Target refresh intervals:
   - judges: every 3–5 seconds
   - organizers: every 2 seconds

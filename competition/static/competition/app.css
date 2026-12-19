@@ -133,6 +133,15 @@ table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-al
 .cell .parts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 0.5rem; font-size: 0.78rem; color: var(--muted); }
 .cell .parts i { font-style: normal; font-size: 0.7rem; margin-right: 0.15rem; }
 .cell.counting .total { font-weight: 700; }
+/* Counting scores stand out by weight; the others are muted, and gymnast names are not bold, so the mark is not drowned out */
+table.sheet tr.gymnast th.name { font-weight: 400; }
+table.sheet .cell:not(.counting) .total { color: var(--muted); }
+.dropped-sample { color: var(--muted); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Public views: whether a rotation is running and when the page last reached the server */
+.live-status { margin: -0.25rem 0 0.75rem; color: var(--muted); font-size: 0.95rem; }
+.live-status strong { color: var(--text); }
+.live-status .fresh.stale { color: var(--error); font-weight: 700; }
 .rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
 .score-cell { margin: 0; }
 .score-cell .fields { display: flex; justify-content: flex-end; gap: 0.25rem; }
@@ -236,6 +245,8 @@ p.pending.shown { display: block; }
   .pair-filter { display: none; }
   .pair-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; position: sticky; top: 0; z-index: 3; padding: 0.4rem 0; background: var(--bg); }
   .pair-tabs button { padding: 0.45rem 0.4rem; font-size: 0.9rem; }
+  /* A jump to a team (#team-…) stops below the sticky tabs, so its heading stays visible */
+  .team-sheet { scroll-margin-top: 6.5rem; }
   body[data-pair="1"] .pair-tabs [data-pair="1"], body[data-pair="2"] .pair-tabs [data-pair="2"],
   body[data-pair="3"] .pair-tabs [data-pair="3"], body[data-pair="4"] .pair-tabs [data-pair="4"] {
     background: var(--primary); border-color: var(--primary); color: var(--primary-text); font-weight: 600;

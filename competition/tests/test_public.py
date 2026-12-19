@@ -112,6 +112,8 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     assert results[0].column_totals == [(1, "21.00"), (2, "–"), (3, "–"), (4, "–")]
     content = response.content.decode()
     assert 'class="cell readonly pc p1 counting"' in content
+    # Counting scores are also named for screen readers, not only shown in bold
+    assert content.count('<span class="visually-hidden"> (in der Wertung)</span>') == 3  # Anna, Berta, Dirk
     # Phones show one pair at a time; these classes let them hide rows without a routine on it
     assert '<tr class="gymnast has-p1">' in content
     assert '<p class="pending p2">Sprung: noch nicht geturnt (Durchgang 2)</p>' in content
@@ -269,6 +271,7 @@ def test_archived_competitions_stay_viewable(client, running_competition, teams)
     assert response.context["rotation"] == 4
     content = response.content.decode()
     assert "Archiv" in content
+    assert 'class="live-status"' not in content  # nothing runs any more
     assert "saarTURNier 2028 (12.03.2028)" in content  # in the competition selector
 
     # The new competition has nothing published yet
@@ -342,3 +345,13 @@ def test_start_page_opens_a_first_competition_in_setup(client, ready_competition
 def test_pages_offer_the_theme_switch(client, running_competition):
     content = client.get(_url("public_progress", running_competition)).content.decode()
     assert "competition/theme.js" in content and 'class="theme-toggle"' in content
+
+
+def test_pages_say_which_rotation_is_running_and_when_they_were_updated(client, running_competition, teams):
+    for name in ("public_ranking", "public_individual", "public_progress"):
+        content = client.get(_url(name, running_competition)).content.decode()
+        assert "<strong>Durchgang 1 läuft</strong> · seine Ergebnisse erscheinen, sobald er beendet ist" in content
+        assert '<span class="fresh" data-fresh>Stand ' in content  # public.js keeps the time current
+    competition = _end_rotation(running_competition)
+    content = client.get(_url("public_ranking", competition)).content.decode()
+    assert "Durchgang 2 läuft" in content
