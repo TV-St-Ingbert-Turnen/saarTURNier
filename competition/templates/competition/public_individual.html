@@ -4,7 +4,7 @@
 {% block filters %}
 <form method="get">
   {% include "competition/_rotation_filter.html" %}
-  <label{% if columns > 1 %} class="pair-filter"{% endif %}>Gerät
+  <label{% if columns > 1 %} class="pair-filter"{% endif %}>Gerätepaar
     <select name="geraet" onchange="this.form.submit()">
       <option value="">alle</option>
       {% for value, label in column_choices %}<option value="{{ value }}" {% if column_value == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -22,7 +22,7 @@
   <nav class="team-index">
     {% for result in teams %}<a href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
   </nav>
-  <p class="legend"><strong>Gesamt</strong>, darunter D, E und ND · <span class="counting-sample">fett</span> = in der Wertung, <span class="dropped-sample">grau</span> = gestrichen</p>
+  <p class="legend"><strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge) · <span class="counting-sample">fett</span> = in der Wertung, <span class="dropped-sample">grau</span> = gestrichen</p>
   {% if columns > 1 %}
     {# Phones show one apparatus pair at a time (public.js); wider screens show all columns. #}
     <nav class="pair-tabs" aria-label="Gerätepaar">
@@ -65,7 +65,7 @@
             <tbody><tr><td colspan="{{ columns|add:1 }}" class="muted">Keine Turner/innen.</td></tr></tbody>
           {% endfor %}
           <tfoot>
-            <tr><th class="name">Wertung</th>{% for pair, total in result.column_totals %}<td class="pc p{{ pair }}"><strong>{{ total }}</strong></td>{% endfor %}</tr>
+            <tr><th class="name">Gerätepaar-Wertung</th>{% for pair, total in result.column_totals %}<td class="pc p{{ pair }}"><strong>{{ total }}</strong></td>{% endfor %}</tr>
           </tfoot>
         </table>
       </div>

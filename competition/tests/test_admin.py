@@ -45,7 +45,17 @@ def form_data(client, url: str) -> dict:
 
 @pytest.mark.parametrize("model", ["competition", "team", "judgespanel", "routine"])
 def test_admin_list_pages_load(organizer_client, ready_competition, model):
-    assert organizer_client.get(reverse(f"admin:competition_{model}_changelist")).status_code == 200
+    response = organizer_client.get(reverse(f"admin:competition_{model}_changelist"))
+    assert response.status_code == 200
+    # Django's German translation lacks the "Run" of the actions button (templates/admin/*/actions.html).
+    assert ">Run<" not in response.content.decode()
+
+
+def test_admin_labels_are_german(organizer_client, ready_competition):
+    content = organizer_client.get(reverse("admin:competition_judgespanel_changelist")).content.decode()
+    assert "Nach Geschlecht" in content and "Wertet" not in content
+    content = organizer_client.get(reverse("admin:accounts_user_changelist")).content.decode()
+    assert ">Ausführen<" in content and ">Run<" not in content
 
 
 @pytest.mark.parametrize("model", ["competition", "team"])

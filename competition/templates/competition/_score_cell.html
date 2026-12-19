@@ -17,7 +17,7 @@ Same layout as the public results: the total on top, D, E and ND below it.{% end
     </span>
     {% if cell.error %}<p class="cell-error">{{ cell.error }}</p>{% endif %}
   </form>
-  <span class="rotation-mark" title="Durchgang {{ cell.rotation }}">D{{ cell.rotation }}</span>
+  <span class="rotation-mark" title="Durchgang {{ cell.rotation }}">DG {{ cell.rotation }}</span>
 </td>
 {% else %}
 <td class="cell readonly{% if cell.counting %} counting{% endif %}{% if cell.routine and not cell.published %} unpublished{% endif %}" id="{{ cell.id }}">
@@ -26,6 +26,6 @@ Same layout as the public results: the total on top, D, E and ND below it.{% end
     <span class="parts"><span><i>D</i> {{ cell.values.d }}</span> <span><i>E</i> {{ cell.values.e }}</span> <span><i>ND</i> {{ cell.values.nd }}</span></span>
   {% endif %}
   {% if cell.error %}<p class="cell-error">{{ cell.error }}</p>{% endif %}
-  <span class="rotation-mark" title="Durchgang {{ cell.rotation }}">D{{ cell.rotation }}</span>
+  <span class="rotation-mark" title="Durchgang {{ cell.rotation }}">DG {{ cell.rotation }}</span>
 </td>
 {% endif %}

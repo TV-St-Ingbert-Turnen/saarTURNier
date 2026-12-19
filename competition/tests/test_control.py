@@ -253,6 +253,10 @@ def test_score_sheet_has_one_table_per_team_with_four_pair_columns(organizer, ru
     response = organizer.get(reverse("competition:scores"))
     assert response.context["columns"] == 4
     assert [s.team.group for s in response.context["sheets"]] == [1, 2]  # ordered by group
+    content = response.content.decode()
+    # The filter offers apparatus pairs; "DG" marks the rotation, apart from the D score.
+    assert "<label>Gerätepaar" in content and "DG 1–4: Durchgang" in content
+    assert "Gerätepaar-Wertung" in content and "neutrale Abzüge" in content
 
 
 def test_women_come_first_under_their_own_apparatus(organizer, running_competition):
@@ -520,6 +524,7 @@ def test_best_per_apparatus_includes_unpublished_scores(organizer, running_compe
     content = response.content.decode()
     assert "noch nicht veröffentlicht" in content
     assert "11.00" in content
+    assert "<h2>Boden (weiblich)</h2>" in content  # one level below the page's h1
     assert reverse("competition:best") in organizer.get(reverse("competition:control")).content.decode()
 
 

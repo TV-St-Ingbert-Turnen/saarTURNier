@@ -1,11 +1,12 @@
 {% comment %}
   The best per apparatus (§9.5): one small table per apparatus, women's apparatus first.
   Places that stay equal after Total, E and D are shared, so a table can have more than 3 rows.
+  heading: the level of the apparatus headings, one below the page's heading (default h3).
 {% endcomment %}
 <div class="best-grid">
   {% for item in best %}
   <section class="best">
-    <h3>{{ item.apparatus.label }}</h3>
+    <{{ heading|default:"h3" }}>{{ item.apparatus.label }}</{{ heading|default:"h3" }}>
     {% if item.entries %}
     <table class="best-table">
       <tbody>
@@ -29,4 +30,4 @@
   </section>
   {% endfor %}
 </div>
-<p class="legend">Gesamt, darunter D, E und ND · bei gleicher Gesamtwertung entscheidet die höhere E-, dann die höhere D-Note</p>
+<p class="legend">Gesamt, darunter D, E und ND (neutrale Abzüge) · bei gleicher Gesamtwertung entscheidet die höhere E-, dann die höhere D-Note</p>

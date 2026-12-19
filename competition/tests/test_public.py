@@ -111,6 +111,8 @@ def test_individual_results_mark_counting_and_current_routines(client, running_c
     assert (floor["Anna"].d, floor["Anna"].e, floor["Anna"].nd, floor["Anna"].total) == ("3.00", "8.00", "0.00", "11.00")
     assert results[0].column_totals == [(1, "21.00"), (2, "–"), (3, "–"), (4, "–")]
     content = response.content.decode()
+    assert "Gerätepaar\n" in content and "Gerätepaar-Wertung" in content and "neutrale Abzüge" in content
+    content = response.content.decode()
     assert 'class="cell readonly pc p1 counting"' in content
     # Counting scores are also named for screen readers, not only shown in bold
     assert content.count('<span class="visually-hidden"> (in der Wertung)</span>') == 3  # Anna, Berta, Dirk

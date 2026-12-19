@@ -240,7 +240,7 @@ class JudgesPanel(models.Model):
         Competition, on_delete=models.CASCADE, related_name="judges_panels", verbose_name="Wettkampf"
     )
     pair_number = models.PositiveSmallIntegerField("Kampfrichterpaar")
-    gender = models.CharField("Wertet", max_length=1, choices=GENDER_CHOICES)
+    gender = models.CharField("Geschlecht", max_length=1, choices=GENDER_CHOICES)
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

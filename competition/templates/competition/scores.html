@@ -20,7 +20,7 @@
       {% for number in rotation_choices %}<option value="{{ number }}" {% if rotation == number|stringformat:"d" %}selected{% endif %}>{{ number }}</option>{% endfor %}
     </select>
   </label>
-  <label>Gerät
+  <label>Gerätepaar
     <select name="column" onchange="this.form.submit()">
       <option value="">alle</option>
       {% for value, label in column_choices %}<option value="{{ value }}" {% if column == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -34,10 +34,10 @@
     {% for sheet in sheets %}<a href="#team-{{ sheet.team.pk }}">{{ sheet.team.name }}</a>{% endfor %}
   </nav>
   <p class="legend">
-    <strong>Gesamt</strong>, darunter D, E und ND.
+    <strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge).
     <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät), <span class="dropped-sample">grau</span>: gestrichen.
     <span class="unpublished-sample">Hinterlegt</span>: noch nicht veröffentlicht.
-    D1–D4: Durchgang.
+    DG 1–4: Durchgang.
     {% if running %}Speichern mit Enter oder beim Verlassen der Zelle; alle Felder leeren löscht die Übung; Esc verwirft.{% endif %}
   </p>
 {% endif %}
@@ -71,7 +71,7 @@
           {% endfor %}
           <tfoot>
             <tr>
-              <th class="name">Wertung</th>
+              <th class="name">Gerätepaar-Wertung</th>
               {% for total in sheet.pair_totals %}<td><strong>{{ total }}</strong></td>{% endfor %}
             </tr>
           </tfoot>
