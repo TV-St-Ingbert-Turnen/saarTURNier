@@ -7,12 +7,13 @@
   <p><a class="button" href="{% url 'admin:competition_competition_add' %}">Wettkampf anlegen</a></p>
 {% else %}
 {# Refreshed every 2 seconds (§10); the server renders the whole page, htmx swaps this part. #}
+{# Every control in it has a fixed id, so that htmx keeps the keyboard focus across a swap. #}
 <div id="live" hx-get="{% url 'competition:control' %}" hx-trigger="every 2s" hx-select="#live" hx-swap="outerHTML">
   <div class="title-row">
     <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
     <span class="badge state-{{ competition.state|lower }}">{{ state_label }}</span>
   </div>
-  <p class="links"><a href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a></p>
+  <p class="links"><a id="admin-link" href="{% url 'admin:competition_competition_change' competition.pk %}">Wettkampf in der Verwaltung</a></p>
 
   {% if competition.state == "SETUP" %}
     <section class="card">
@@ -21,7 +22,7 @@
       {% for kind in kinds %}
         <p>{% if kind.grouper %}Der Wettkampf kann noch nicht starten:{% else %}Hinweise (verhindern den Start nicht):{% endif %}</p>
         <ul class="{% if kind.grouper %}problems{% else %}hints{% endif %}">
-          {% for item in kind.list %}<li><a href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}
+          {% for item in kind.list %}<li><a id="check-{{ kind.grouper|yesno:'p,h' }}{{ forloop.counter }}" href="{{ item.url }}">{{ item.text }}</a></li>{% endfor %}
         </ul>
       {% endfor %}
       {% if checklist.0.blocking %}
@@ -30,7 +31,7 @@
         <p>Alles bereit. Mit dem Start beginnt Durchgang 1. Danach sind Mannschaften, Riegen und Kampfgerichte gesperrt.</p>
         <form method="post" action="{% url 'competition:start' %}"
               onsubmit="return confirm('Wettkampf jetzt starten? Mannschaften, Riegen und Kampfgerichte lassen sich danach nicht mehr ändern.')">
-          {% csrf_token %}<button type="submit" class="primary">Wettkampf starten</button>
+          {% csrf_token %}<button type="submit" id="start-competition" class="primary">Wettkampf starten</button>
         </form>
       {% endif %}
     </section>
@@ -44,13 +45,18 @@
           <form method="post" action="{% url 'competition:end_rotation' %}"
                 onsubmit="return confirm('Durchgang {{ active_rotation }} beenden? Seine Ergebnisse werden veröffentlicht{% if active_rotation < 4 %} und Durchgang {{ active_rotation|add:1 }} beginnt{% endif %}. Das lässt sich nicht rückgängig machen.')">
             {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
-            <button type="submit" class="primary">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
+            <button type="submit" id="end-rotation" class="primary">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
           </form>
         {% else %}
-          <button type="button" disabled title="Erst wenn alle Geräte abgeschlossen sind">Durchgang {{ active_rotation }} beenden</button>
+          <button type="button" id="end-rotation" disabled>Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
         {% endif %}
       </div>
-      {% if not ready_to_end %}<p class="hint">Der Durchgang kann beendet werden, sobald alle Kampfgerichte ihr Gerät abgeschlossen haben.</p>{% endif %}
+      {% if not ready_to_end %}
+        <p class="hint open-list">Noch offen:
+          {% for item in open_apparatus %}<a id="open-{{ item.apparatus.value }}" href="#apparatus-{{ item.apparatus.value }}">{{ item.label }}</a>{% if item.tablet.may_hold_scores %} <span class="tablet-status warn">({{ item.tablet.text }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
+          Der Durchgang kann beendet werden, sobald alle Geräte abgeschlossen sind.
+        </p>
+      {% endif %}
 
       <div class="pairs">
         {% for pair in pairs %}
@@ -58,7 +64,7 @@
             <h3>{{ pair.label }} <small>Riege {{ pair.group }}</small></h3>
             <p class="meta">{{ pair.teams|join:", "|default:"keine Mannschaften" }}</p>
             {% for item in pair.apparatus %}
-              <div class="apparatus">
+              <div class="apparatus" id="apparatus-{{ item.apparatus.value }}">
                 <div class="title-row">
                   <strong>{{ item.label }}</strong>
                   <span class="badge apparatus-{{ item.state|lower }}">{{ item.state_label }}</span>
@@ -72,13 +78,13 @@
                   <form method="post" action="{% url 'competition:reopen_apparatus' item.apparatus.value %}"
                         onsubmit="return confirm('{{ item.label }} wieder öffnen? Das Kampfgericht kann dann wieder Wertungen ändern.')">
                     {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
-                    <button type="submit" class="small">Wieder öffnen</button>
+                    <button type="submit" id="reopen-{{ item.apparatus.value }}" class="small">Wieder öffnen</button>
                   </form>
                 {% elif item.state == "OPEN" %}
                   <form method="post" action="{% url 'competition:complete_apparatus' item.apparatus.value %}"
-                        onsubmit="return confirm('{{ item.label }} anstelle des Kampfgerichts abschließen? Das Kampfgericht kann danach keine Wertungen mehr eingeben oder ändern, bis das Gerät wieder geöffnet wird.')">
+                        onsubmit="return confirm('{% if item.tablet.may_hold_scores %}Achtung: {{ item.tablet.text|escapejs }}. Wertungen, die das Tablet noch nicht gesendet hat, werden nach dem Abschließen abgelehnt.\n\n{% endif %}{{ item.label }} anstelle des Kampfgerichts abschließen? Das Kampfgericht kann danach keine Wertungen mehr eingeben oder ändern, bis das Gerät wieder geöffnet wird.')">
                     {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
-                    <button type="submit" class="small">Abschließen</button>
+                    <button type="submit" id="complete-{{ item.apparatus.value }}" class="small">Abschließen</button>
                   </form>
                 {% endif %}
               </div>
@@ -95,7 +101,7 @@
       <p>Mit dem Abschluss wird der Wettkampf archiviert und ist danach nur noch lesbar. Die Logins der Kampfgerichte gelten dann nicht mehr.</p>
       <form method="post" action="{% url 'competition:close' %}"
             onsubmit="return confirm('Wettkampf abschließen und archivieren? Danach lässt er sich nicht mehr ändern.')">
-        {% csrf_token %}<button type="submit" class="primary">Wettkampf abschließen</button>
+        {% csrf_token %}<button type="submit" id="close-competition" class="primary">Wettkampf abschließen</button>
       </form>
     </section>
   {% endif %}

@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.24)
+# saarTURNier System – Specification (v1.25)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.25**
+  - Organizers see which apparatus still keep the active rotation from ending, each with a link to it. When they complete an apparatus in place of a judges panel whose tablet is disconnected or has unsent scores, the confirmation warns that those scores will be rejected (§2.3).
 - **v1.24**
   - Two possible future features: a top scorer per competition, and importing the results of earlier competitions from 2015 onwards (§11).
 - **v1.23**
@@ -200,6 +202,8 @@ This leads to the assignment rules:
 - See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
 - See the best per apparatus (§9.5) at any time, with all scores entered so far, including unpublished ones
 - See for each open apparatus whether its judges panel's tablet is connected and how many scores it has not sent yet (§10)
+- See which apparatus still keep the active rotation from ending (§7.6), each with a link to it
+- When completing an apparatus in place of its judges panel while the panel's tablet is disconnected or has unsent scores, get a warning first: scores that the tablet sends after completion are rejected
 
 ---
 

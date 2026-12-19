@@ -71,6 +71,7 @@ class TabletStatus:
 
     text: str
     ok: bool
+    may_hold_scores: bool = False  # offline or with unsent scores: completing now may reject some
 
 
 def tablet_status(panel: JudgesPanel | None, now: datetime) -> TabletStatus | None:
@@ -79,10 +80,10 @@ def tablet_status(panel: JudgesPanel | None, now: datetime) -> TabletStatus | No
     if panel.tablet_seen is None:
         return TabletStatus("Tablet noch nicht angemeldet", False)
     if now - panel.tablet_seen > TABLET_ONLINE:
-        return TabletStatus(f"Tablet ohne Verbindung seit {timezone.localtime(panel.tablet_seen):%H:%M} Uhr", False)
+        return TabletStatus(f"Tablet ohne Verbindung seit {timezone.localtime(panel.tablet_seen):%H:%M} Uhr", False, True)
     if panel.tablet_unsent:
         count = panel.tablet_unsent
-        return TabletStatus(f"Tablet verbunden, {count} {'Wertung' if count == 1 else 'Wertungen'} noch nicht gesendet", False)
+        return TabletStatus(f"Tablet verbunden, {count} {'Wertung' if count == 1 else 'Wertungen'} noch nicht gesendet", False, True)
     return TabletStatus("Tablet verbunden", True)
 
 
@@ -186,12 +187,15 @@ def control(request: HttpRequest) -> HttpResponse:
     if competition is not None:
         status = competition.status
         active = status.active_rotation
+        pairs = _active_pairs(competition, active) if active else []
         context.update(
             state_label=COMPETITION_STATE_LABELS[CompetitionState(competition.state)],
             rotations=_rotations(competition),
             pair_labels=[APPARATUS_PAIRS[pair].label for pair in rules.PAIR_NUMBERS],
             active_rotation=active,
-            pairs=_active_pairs(competition, active) if active else [],
+            pairs=pairs,
+            # What still keeps the active rotation from ending, with links to its cards.
+            open_apparatus=[item for pair in pairs for item in pair.apparatus if item.state == ApparatusState.OPEN],
             ready_to_end=status.ready_to_end,
             all_rotations_ended=status.ended_rotations == rules.NUM_ROTATIONS,
             checklist=services.setup_checklist(competition) if competition.is_setup else [],

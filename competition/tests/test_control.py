@@ -121,6 +121,19 @@ def test_active_rotation_shows_apparatus_states_and_counts(organizer, running_co
     assert "1 von 3" in content
     assert "Wieder öffnen" in content
     assert not response.context["ready_to_end"]
+    # What keeps the rotation from ending is listed, with links to the apparatus.
+    assert [item.apparatus for item in response.context["open_apparatus"]] == [
+        Apparatus.FLOOR_WOMEN, Apparatus.VAULT_WOMEN, Apparatus.VAULT_MEN,
+    ]
+    assert '<a id="open-FX_W" href="#apparatus-FX_W">Boden (weiblich)</a>' in content
+    assert 'id="apparatus-FX_W"' in content
+
+
+def test_controls_keep_their_ids_so_the_focus_survives_the_refresh(organizer, running_competition):
+    services.complete_apparatus(running_competition, Apparatus.FLOOR_MEN)
+    content = organizer.get(reverse("competition:control")).content.decode()
+    for control_id in ("end-rotation", "complete-FX_W", "reopen-FX_M", "open-FX_W", "admin-link"):
+        assert f'id="{control_id}"' in content
 
 
 def test_rotation_can_only_end_when_all_apparatus_are_completed(organizer, running_competition):
@@ -458,6 +471,10 @@ def test_open_apparatus_show_their_tablet_status(organizer, running_competition)
     assert "Tablet verbunden, 2 Wertungen noch nicht gesendet" in content
     assert "Tablet ohne Verbindung seit" in content
     assert "Tablet noch nicht angemeldet" in content  # the men's vault panel
+    # Completing in place of a panel whose tablet may still hold scores warns first; a tablet
+    # that never logged in holds none.
+    assert content.count("Achtung: Tablet") == 2
+    assert "(Tablet ohne Verbindung seit" in content  # in the list of open apparatus
 
 
 def test_the_control_page_does_not_repeat_the_navigation(organizer, running_competition):
@@ -471,8 +488,8 @@ def test_the_start_checklist_links_to_the_fixes_and_adds_hints(organizer, db):
     team = Team.objects.create(competition=competition, name="TV Leer", group=1)
     content = organizer.get(reverse("competition:control")).content.decode()
     change = reverse("admin:competition_competition_change", args=[competition.pk])
-    assert f'<a href="{change}#judges_panels-group">' in content
-    assert f'<a href="{reverse("admin:competition_team_change", args=[team.pk])}">TV Leer hat noch keine Turner/innen.</a>' in content
+    assert f'href="{change}#judges_panels-group">' in content
+    assert f'href="{reverse("admin:competition_team_change", args=[team.pk])}">TV Leer hat noch keine Turner/innen.</a>' in content
     assert "Die Zugangsdaten der Kampfgerichte sind noch nicht gedruckt." in content
     assert "<button type=\"button\" disabled>Wettkampf starten</button>" in content
 
