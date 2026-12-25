@@ -106,11 +106,15 @@ button.link { background: none; border: none; padding: 0; }
 .messages .close-message { color: inherit; text-decoration: underline; min-height: 2.75rem; }
 .problems { color: var(--error); }
 
-.pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; }
+.pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.8rem; margin-top: 0.8rem; }
 .pair { border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem; }
 .pair.done { border-color: var(--ok); }
 .apparatus { border-top: 1px solid var(--border); padding-top: 0.5rem; margin-top: 0.5rem; }
 .counts { margin: 0 0 0.4rem; padding-left: 1.1rem; font-size: 0.95rem; }
+/* Control page: the teams of each rotation group */
+.groups-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem 1.2rem; margin: 0; }
+.groups-list dt { font-weight: 600; }
+.groups-list dd { margin: 0; }
 
 table { border-collapse: collapse; width: 100%; background: var(--card); }
 th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
@@ -126,6 +130,8 @@ th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Score sheet: one table per team, like the public results (§9.2) */
 .team-index { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin-bottom: 0.5rem; font-size: 0.95rem; }
+.team-jump { display: none; margin-bottom: 0.5rem; }  /* phones only, in place of .team-index */
+.team-jump select { font: inherit; min-height: 2.75rem; padding: 0.3rem; margin-left: 0.3rem; max-width: 100%; }
 .legend { color: var(--muted); font-size: 0.9rem; }
 .counting-sample { font-weight: 700; color: var(--text); }
 .unpublished-sample { background: var(--open-bg); padding: 0 0.3rem; color: var(--text); }
@@ -157,7 +163,6 @@ table.sheet tfoot td, table.sheet tfoot th { background: var(--idle-bg); text-al
 /* Counting scores stand out by weight; the others are muted, and gymnast names are not bold, so the mark is not drowned out */
 table.sheet tr.gymnast th.name { font-weight: 400; }
 table.sheet .cell:not(.counting) .total { color: var(--muted); }
-.dropped-sample { color: var(--muted); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Public views: whether a rotation is running and when the page last reached the server */
 .live-status { margin: -0.25rem 0 0.75rem; color: var(--muted); font-size: 0.95rem; }
@@ -168,7 +173,6 @@ table.sheet .cell:not(.counting) .total { color: var(--muted); }
 .live-status.stale { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; margin: 0; padding: 0.7rem 1rem; text-align: left;
   background: var(--error-bg); color: var(--error); border-top: 1px solid var(--error); }
 .live-status.stale strong { color: var(--error); }
-.rotation-mark { position: absolute; top: 0.2rem; left: 0.35rem; font-size: 0.7rem; color: var(--muted); }
 .score-cell { margin: 0; }
 .score-cell .fields { display: flex; justify-content: flex-end; gap: 0.25rem; }
 .score-cell label { display: flex; flex-direction: column; align-items: flex-end; margin: 0; }
@@ -249,7 +253,7 @@ dialog.ask h2 { font-size: 1.3rem; }
 dialog.ask p { font-size: 1.05rem; }
 .overview { padding-left: 1.2rem; margin: 0.4rem 0 0.8rem; }
 .overview li { margin-bottom: 0.4rem; }
-.overview .missing { display: block; color: var(--error); }
+.overview .missing { display: block; color: var(--muted); }  /* a normal state (gymnasts may skip), not an error */
 button.danger-solid { background: var(--error); border-color: var(--error); color: #fff; font-weight: 600; }
 html[data-theme="dark"] button.danger-solid { color: #1e2229; }  /* the light red of dark mode needs dark text */
 /* A new rotation started: plain and large, until a judge confirms it */
@@ -268,7 +272,7 @@ table.sheet tr.section-head th.name, table.sheet tfoot th.name { background: var
 .public .cell { min-width: 7rem; }
 .groups { padding-left: 1.2rem; }
 .schedule .teams, .rotation-card .teams { display: block; color: var(--muted); font-size: 0.85rem; }
-.rotation-card .team { white-space: nowrap; }  /* phones: a name does not break in the middle */
+.rotation-card .team { display: block; overflow-wrap: break-word; }  /* phones: one team per line, long names wrap */
 .other-competitions { font-size: 0.95rem; }
 .pair-link { color: var(--primary-strong); text-decoration: underline; min-height: 2.75rem; padding: 0 0.1rem; font-size: inherit; }
 .competition-select { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
@@ -314,8 +318,12 @@ p.pending.shown { display: block; }
   .pair-filter { display: none; }
   .pair-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; position: sticky; top: 0; z-index: 3; padding: 0.4rem 0; background: var(--bg); }
   .pair-tabs button { min-height: 2.75rem; padding: 0.45rem 0.4rem; font-size: 0.9rem; }
-  .team-index { gap: 0 1rem; }
-  .team-index a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  /* The teams as a dropdown instead of a long row of links */
+  .team-index { display: none; }
+  .team-jump { display: flex; align-items: center; gap: 0.5rem; }
+  .team-jump select { flex: 1; margin-left: 0; }
+  /* Other competitions: above the title, apart from the status line of this one below it */
+  .title-row .other-competitions { order: -1; flex-basis: 100%; display: inline-flex; align-items: center; min-height: 2.75rem; }
   .cell .parts { font-size: 0.85rem; gap: 0 0.4rem; }
   .cell .parts i { font-size: 0.75rem; }
   /* A jump to a team (#team-…) stops below the sticky tabs, so its heading stays visible */

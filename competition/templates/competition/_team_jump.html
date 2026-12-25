@@ -1,0 +1,8 @@
+{# Phones: a dropdown instead of the row of team links (app.css switches); items have a .team. Jumps to the team #}
+{# and leaves the field, so that the refresh, which pauses while a dropdown has the focus, goes on. #}
+<label class="team-jump">Mannschaft
+  <select id="team-jump" onchange="const team = this.value && document.getElementById(this.value); if (team) team.scrollIntoView(); this.value = ''; this.blur();">
+    <option value="">wählen …</option>
+    {% for item in items %}<option value="team-{{ item.team.pk }}">{{ item.team.name }}</option>{% endfor %}
+  </select>
+</label>

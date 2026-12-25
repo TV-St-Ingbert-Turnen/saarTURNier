@@ -28,9 +28,10 @@
   </header>
   <main>
     {% if competition %}
-    {# Refreshed every 10 seconds (§10), but not while a selector is open. #}
-    <div id="live" hx-get="{{ request.get_full_path }}" hx-trigger="every 10s [document.activeElement.tagName !== 'SELECT']"
-         hx-select="#live" hx-swap="outerHTML">
+    {# Refreshed every 10 seconds (§10), but not while a selector is open. An archived competition #}
+    {# no longer changes: no refresh, and no status line. #}
+    <div id="live"{% if not archived %} hx-get="{{ request.get_full_path }}" hx-trigger="every 10s [document.activeElement.tagName !== 'SELECT']"
+         hx-select="#live" hx-swap="outerHTML"{% endif %}>
       <div class="title-row">
         <h1>{{ competition.name }} <small>{{ competition.date|date:"d.m.Y" }}</small></h1>
         {% if archived %}<span class="badge state-archived">Archiv</span>{% endif %}

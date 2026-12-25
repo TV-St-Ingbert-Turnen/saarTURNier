@@ -20,7 +20,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from competition import results, rules, scoresheet, services
-from competition.models import Competition, Gymnast, JudgesPanel, Routine
+from competition.models import Competition, Gymnast, JudgesPanel, Routine, Team
 from competition.rules import (
     APPARATUS_PAIRS,
     Apparatus,
@@ -187,6 +187,14 @@ def _active_pairs(competition: Competition, rotation: int) -> list[PairView]:
     return pairs
 
 
+def _groups(competition: Competition) -> list[tuple[int | None, list[Team]]]:
+    """The teams of each rotation group, in group order; teams without a group last."""
+    groups: dict[int | None, list[Team]] = {}
+    for team in competition.teams.order_by("name"):
+        groups.setdefault(team.group, []).append(team)
+    return sorted(groups.items(), key=lambda item: (item[0] is None, item[0] or 0))
+
+
 @organizer_required
 def control(request: HttpRequest) -> HttpResponse:
     competition = _control_competition()
@@ -201,8 +209,7 @@ def control(request: HttpRequest) -> HttpResponse:
             pair_labels=[APPARATUS_PAIRS[pair].label for pair in rules.PAIR_NUMBERS],
             active_rotation=active,
             pairs=pairs,
-            # What still keeps the active rotation from ending, with links to its cards.
-            open_apparatus=[item for pair in pairs for item in pair.apparatus if item.state == ApparatusState.OPEN],
+            groups=_groups(competition),
             ready_to_end=status.ready_to_end,
             all_rotations_ended=status.ended_rotations == rules.NUM_ROTATIONS,
             checklist=services.setup_checklist(competition) if competition.is_setup else [],

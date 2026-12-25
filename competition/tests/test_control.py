@@ -121,18 +121,20 @@ def test_active_rotation_shows_apparatus_states_and_counts(organizer, running_co
     assert "1 von 3" in content
     assert "Wieder öffnen" in content
     assert not response.context["ready_to_end"]
-    # What keeps the rotation from ending is listed, with links to the apparatus.
-    assert [item.apparatus for item in response.context["open_apparatus"]] == [
-        Apparatus.FLOOR_WOMEN, Apparatus.VAULT_WOMEN, Apparatus.VAULT_MEN,
-    ]
-    assert '<a id="open-FX_W" href="#apparatus-FX_W">Boden (weiblich)</a>' in content
+    # Which apparatus keep the rotation from ending is on their cards, not in an extra line.
+    assert "Noch offen" not in content
     assert 'id="apparatus-FX_W"' in content
+    # The teams of each rotation group, linked to their team pages.
+    assert [(group, [t.name for t in teams]) for group, teams in response.context["groups"]] == [
+        (group, sorted(t.name for t in running_competition.teams.filter(group=group))) for group in (1, 2)
+    ]
+    assert reverse("admin:competition_team_change", args=[team.pk]) in content
 
 
 def test_controls_keep_their_ids_so_the_focus_survives_the_refresh(organizer, running_competition):
     services.complete_apparatus(running_competition, Apparatus.FLOOR_MEN)
     content = organizer.get(reverse("competition:control")).content.decode()
-    for control_id in ("end-rotation", "complete-FX_W", "reopen-FX_M", "open-FX_W"):
+    for control_id in ("end-rotation", "complete-FX_W", "reopen-FX_M"):
         assert f'id="{control_id}"' in content
 
 
@@ -268,12 +270,15 @@ def test_women_come_first_under_their_own_apparatus(organizer, running_competiti
     women, men = sheet.sections
     assert women.label == "weiblich" and [row.gymnast.name for row in women.rows] == ["Eva"]
     assert men.label == "männlich" and [row.gymnast.name for row in men.rows] == ["Max"]
-    assert [a for a, _ in women.headers] == [
+    assert [a for a, _, _ in women.headers] == [
         Apparatus.FLOOR_WOMEN, Apparatus.VAULT_WOMEN, Apparatus.UNEVEN_BARS, Apparatus.BALANCE_BEAM
     ]
-    assert [a for a, _ in men.headers] == [
+    assert [a for a, _, _ in men.headers] == [
         Apparatus.FLOOR_MEN, Apparatus.VAULT_MEN, Apparatus.HORIZONTAL_BAR, Apparatus.PARALLEL_BARS
     ]
+    # The rotation is the same for the whole team on a pair: in the header, not in every cell.
+    assert [rotation for _, _, rotation in men.headers] == [1, 2, 3, 4]  # group 1 starts on pair 1
+    assert '<abbr title="Durchgang 4">DG 4</abbr>' in response.content.decode()
     assert cells[("Max", 3)].apparatus == Apparatus.PARALLEL_BARS
     assert cells[("Max", 3)].rotation == 4  # group 1: pair 4 in rotation 4
     content = response.content.decode()
@@ -326,8 +331,8 @@ def test_counting_scores_and_subtotals(organizer, running_competition):
     other = running_competition.teams.get(group=2)
     _, other_sheet = _cells(organizer.get(reverse("competition:scores")), other)
     assert other_sheet.pair_totals == ["–", "0.00", "–", "–"]  # on vault in rotation 1, nothing entered yet
-    assert [count for _, count in sheet.sections[0].headers] == ["3/3", "0/3", "0/3", "0/3"]
-    assert [count for _, count in sheet.sections[1].headers][0] == "1/3"
+    assert [count for _, count, _ in sheet.sections[0].headers] == ["3/3", "0/3", "0/3", "0/3"]
+    assert [count for _, count, _ in sheet.sections[1].headers][0] == "1/3"
     assert sheet.total == "34.50"
 
 
@@ -508,7 +513,6 @@ def test_open_apparatus_show_their_tablet_status(organizer, running_competition)
     # Completing in place of a panel whose tablet may still hold scores warns first; a tablet
     # that never logged in holds none.
     assert content.count("Achtung: Tablet") == 2
-    assert "(Tablet ohne Verbindung seit" in content  # in the list of open apparatus
 
 
 def test_the_control_page_does_not_repeat_the_navigation(organizer, running_competition):

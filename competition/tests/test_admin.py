@@ -487,14 +487,14 @@ def test_team_rows_show_the_name_once_as_a_link(organizer_client, ready_competit
     assert f'<a href="{team_url}">TV A</a>' in content  # read-only while running, still a link
 
 
-def test_team_page_offers_five_rows_and_lists_women_first(organizer_client, ready_competition):
+def test_team_page_offers_one_empty_row_and_lists_women_first(organizer_client, ready_competition):
     team = ready_competition.teams.get(name="TV A")
     make_gymnast(team, Gender.MEN, "Adam")
     make_gymnast(team, Gender.WOMEN, "Zoe")
     response = organizer_client.get(reverse("admin:competition_team_change", args=[team.pk]))
     formset = response.context["inline_admin_formsets"][0].formset
     assert [form.instance.name for form in formset.initial_forms] == ["Zoe", "Adam"]
-    assert len(formset.extra_forms) == 5
+    assert len(formset.extra_forms) == 1  # admin_inlines.js adds the next one once it is filled in
     content = response.content.decode()
     assert "no-row-titles gender-sections" in content  # admin_inlines.js adds the women/men header rows
     assert "Sichern und neu hinzufügen" not in content

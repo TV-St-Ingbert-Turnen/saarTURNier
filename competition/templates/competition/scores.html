@@ -33,9 +33,10 @@
   <nav class="team-index">
     {% for sheet in sheets %}<a href="#team-{{ sheet.team.pk }}">{{ sheet.team.name }}</a>{% endfor %}
   </nav>
+  {% include "competition/_team_jump.html" with items=sheets %}
   <p class="legend">
     <strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge).
-    <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät), <span class="dropped-sample">grau</span>: gestrichen.
+    <span class="counting-sample">Fett</span>: zählt für die Mannschaft (beste 2 je Gerät).
     <span class="unpublished-sample">Hinterlegt</span>: noch nicht veröffentlicht.
     <span class="future-sample">Gestrichelt</span>: Durchgang hat noch nicht begonnen.
     Änderungen an veröffentlichten Wertungen sind sofort öffentlich.
@@ -59,7 +60,7 @@
             <tbody>
               <tr class="section-head">
                 <th class="name">{{ section.label }}</th>
-                {% for apparatus, count in section.headers %}<th>{{ apparatus.short_label }} <small>{{ count }}</small></th>{% endfor %}
+                {% for apparatus, count, rotation in section.headers %}<th>{{ apparatus.short_label }} <small><abbr title="Durchgang {{ rotation }}">DG {{ rotation }}</abbr> · {{ count }}</small></th>{% endfor %}
               </tr>
               {% for row in section.rows %}
                 <tr class="gymnast">

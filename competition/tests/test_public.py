@@ -280,6 +280,7 @@ def test_archived_competitions_stay_viewable(client, running_competition, teams)
     content = response.content.decode()
     assert "Archiv" in content
     assert 'class="live-status"' not in content  # nothing runs any more
+    assert 'hx-trigger' not in content  # and nothing changes: no refresh
     assert "saarTURNier 2028 (12.03.2028)" in content  # in the competition selector
 
     # The new competition has nothing published yet

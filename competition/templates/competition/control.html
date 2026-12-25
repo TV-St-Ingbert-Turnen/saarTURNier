@@ -47,14 +47,10 @@
             <button type="submit" id="end-rotation" class="primary">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
           </form>
         {% else %}
-          <button type="button" id="end-rotation" disabled>Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
+          {# Which apparatus are still open is on their cards below. #}
+          <button type="button" id="end-rotation" disabled title="Erst möglich, wenn alle Geräte abgeschlossen sind">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
         {% endif %}
       </div>
-      {% if not ready_to_end %}
-        <p class="hint open-list">Der Durchgang kann beendet werden, sobald alle Geräte abgeschlossen sind. Noch offen:
-          {% for item in open_apparatus %}<a id="open-{{ item.apparatus.value }}" href="#apparatus-{{ item.apparatus.value }}">{{ item.label }}</a>{% if item.tablet.may_hold_scores %} <span class="tablet-status warn">({{ item.tablet.text }})</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}.
-        </p>
-      {% endif %}
 
       <div class="pairs">
         {% for pair in pairs %}
@@ -130,6 +126,20 @@
       </tbody>
     </table>
     </div>
+  </section>
+
+  <section class="card">
+    <h2>Riegen</h2>
+    {% if groups %}
+      <dl class="groups-list">
+        {% for group, teams in groups %}
+          <dt>{% if group %}Riege {{ group }}{% else %}ohne Riege{% endif %}</dt>
+          <dd>{% for team in teams %}<a id="group-team-{{ team.pk }}" href="{% url 'admin:competition_team_change' team.pk %}">{{ team.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</dd>
+        {% endfor %}
+      </dl>
+    {% else %}
+      <p class="hint">Noch keine Mannschaften.</p>
+    {% endif %}
   </section>
 </div>
 {% endif %}

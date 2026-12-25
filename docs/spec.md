@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.26)
+# saarTURNier System – Specification (v1.27)
 
 ## Purpose
 
@@ -10,6 +10,9 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.27**
+  - Organizers see which apparatus still keep the active rotation from ending on the apparatus cards of the control page; the separate list with links is gone. The control page also lists the teams of each rotation group (§2.3).
+  - The public views of an archived competition do not refresh, since nothing changes any more (§10).
 - **v1.26**
   - When a new rotation starts, the judges tablet says so and names the panel's apparatus and group (or the break) until a judge confirms it (§10).
   - Organizer pages, like the public views, say when they last reached the server and warn after about 30 seconds without contact; on all of these pages the warning stays in view while scrolling (§10).
@@ -207,7 +210,8 @@ This leads to the assignment rules:
 - See the team ranking as in §9.2, including the scores of the active rotation; it states which scores are not published yet
 - See the best per apparatus (§9.5) at any time, with all scores entered so far, including unpublished ones
 - See for each open apparatus whether its judges panel's tablet is connected and how many scores it has not sent yet (§10)
-- See which apparatus still keep the active rotation from ending (§7.6), each with a link to it
+- See which apparatus still keep the active rotation from ending (§7.6), each with its state
+- See the teams of each rotation group
 - When completing an apparatus in place of its judges panel while the panel's tablet is disconnected or has unsent scores, get a warning first: scores that the tablet sends after completion are rejected
 
 ---
@@ -594,7 +598,7 @@ A single public view of where the competition stands. It also serves as the sche
   - rotation readiness (§7.6)
   - rotation completion, publication and the start of the next rotation
 - The **public** sees scores only after publication (§9.1). The public views always show the current state of the published scores. This includes organizer corrections to earlier rotations, which appear with the next refresh like any other change.
-- Until the competition is archived, the public views say which rotation is running (its results appear once it ends) and when the page last reached the server. After about 30 seconds without contact they say that the results may not be current.
+- Until the competition is archived, the public views say which rotation is running (its results appear once it ends) and when the page last reached the server. After about 30 seconds without contact they say that the results may not be current. An archived competition no longer changes, so its views do not refresh.
 - Organizer pages also say when they last reached the server, with the same warning. The warning stays in view while scrolling.
 - Polling is sufficient. Target refresh intervals:
   - judges: every 3–5 seconds

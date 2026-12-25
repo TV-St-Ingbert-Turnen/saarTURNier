@@ -50,7 +50,8 @@ class SheetSection:
     """The women or the men of a team, under a header naming their apparatus of each shown pair."""
 
     label: str  # "weiblich" / "männlich"
-    headers: list[tuple[Apparatus, str]]  # per shown column: apparatus and its routine count, e.g. "2/3"
+    # per shown column: apparatus, its routine count (e.g. "2/3") and the team's rotation on it
+    headers: list[tuple[Apparatus, str, int]]
     rows: list[Row]
 
 
@@ -120,7 +121,11 @@ def team_sheets(
                 continue
             apparatus = [APPARATUS_PAIRS[pair].for_gender(gender) for pair in pairs]
             headers = [
-                (item, f"{sum(1 for r in team_routines if r.apparatus == item.value)}/{rules.MAX_ROUTINES_PER_TEAM_APPARATUS}")
+                (
+                    item,
+                    f"{sum(1 for r in team_routines if r.apparatus == item.value)}/{rules.MAX_ROUTINES_PER_TEAM_APPARATUS}",
+                    rules.rotation_for(team.group, item.pair),
+                )
                 for item in apparatus
             ]
             rows = []

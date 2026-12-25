@@ -41,7 +41,8 @@
           <dt>{{ pair.label }}</dt>
           <dd>
             {{ pair.group }}{% if pair.completed %} <span class="badge apparatus-completed">fertig</span>{% endif %}
-            {% if pair.teams %}<small class="teams">{% for team in pair.teams %}<span class="team">{{ team }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</small>{% endif %}
+            {# One team per line, so that long names wrap inside the card. #}
+            {% if pair.teams %}<small class="teams">{% for team in pair.teams %}<span class="team">{{ team }}</span>{% endfor %}</small>{% endif %}
           </dd>
         {% endfor %}
       </dl>

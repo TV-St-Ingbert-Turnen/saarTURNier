@@ -22,7 +22,8 @@
   <nav class="team-index">
     {% for result in teams %}<a id="index-team-{{ result.team.pk }}" href="#team-{{ result.team.pk }}">{{ result.team.name }}</a>{% endfor %}
   </nav>
-  <p class="legend"><strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge) · <span class="counting-sample">fett</span> = in der Wertung, <span class="dropped-sample">grau</span> = gestrichen</p>
+  {% include "competition/_team_jump.html" with items=teams %}
+  <p class="legend"><strong>Gesamt</strong>, darunter D, E und ND (neutrale Abzüge) · <span class="counting-sample">fett</span> = in der Wertung</p>
   {% if columns > 1 %}
     {# Phones show one apparatus pair at a time (public.js); wider screens show all columns. #}
     <nav class="pair-tabs" aria-label="Gerätepaar">

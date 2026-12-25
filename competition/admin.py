@@ -575,9 +575,8 @@ class GymnastInline(admin.TabularInline):
     class Media:
         js = ["competition/admin_inlines.js"]
 
-    def get_extra(self, request, obj=None, **kwargs):
-        # Several empty rows while teams are being entered; unused rows are ignored.
-        return 5 if obj is not None and obj.competition.is_setup else 1
+    # One empty row; admin_inlines.js adds the next one as soon as it is filled in.
+    extra = 1
 
     def get_queryset(self, request):
         # Women first, then men, as in the results (§9.2)
