@@ -1,6 +1,8 @@
 {% extends "competition/public_base.html" %}
 {% block title %}Mannschaftswertung{% endblock %}
 
+{% block heading %}<h2>Mannschaftswertung</h2>{% endblock %}
+
 {% block filters %}
 <form method="get">
   {% include "competition/_rotation_filter.html" %}
@@ -9,7 +11,6 @@
 {% endblock %}
 
 {% block content %}
-<h2>Mannschaftswertung{% if latest_rotation %} <small>nach Durchgang {{ rotation }}</small>{% endif %}</h2>
 {% if not latest_rotation %}
   {% include "competition/_not_published.html" %}
 {% else %}

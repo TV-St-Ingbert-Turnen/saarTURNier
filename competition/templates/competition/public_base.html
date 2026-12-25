@@ -41,6 +41,8 @@
         {# Whether a rotation is running, and when the page last reached the server (live_status.js keeps the time current). #}
         <p class="live-status">{% if active_rotation %}<strong>Durchgang {{ active_rotation }} läuft</strong> · Ergebnisse erscheinen, sobald er beendet ist · {% elif final_pending %}<strong>Alle Durchgänge sind beendet</strong> · Das Endergebnis folgt bei der Siegerehrung · {% endif %}<span class="fresh" data-fresh>Stand {% now "H:i:s" %}</span></p>
       {% endif %}
+      {# The view's name, then its controls, as on the organizer pages. #}
+      {% block heading %}{% endblock %}
       <div class="filters">{% block filters %}{% endblock %}</div>
       {% block content %}{% endblock %}
       {% if competitions|length > 1 %}

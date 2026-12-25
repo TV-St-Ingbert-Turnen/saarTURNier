@@ -28,8 +28,8 @@
   tr.gender-head th { background: var(--darkened-bg); font-weight: 600; text-transform: none; padding: 6px 8px; border-top: 2px solid var(--accent); }
   /* Confirmation pages: the action and "Abbrechen" side by side, the same height */
   .confirm-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: stretch; }
-  .confirm-actions > * { margin: 0; }
-  .confirm-actions .cancel-link { display: inline-flex; align-items: center; padding: 10px 15px; border-radius: 4px; }
+  .confirm-actions > *, .confirm-actions a.cancel-link { margin: 0; height: auto; box-sizing: border-box; }
+  .confirm-actions a.cancel-link { display: inline-flex; align-items: center; padding: 10px 15px; border-radius: 4px; }
   /* Team members: header row above the empty rows for new members */
   tr.gender-head.new-head th { border-top-style: dashed; }
   /* Start checklist on the competition page */
