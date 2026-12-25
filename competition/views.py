@@ -211,7 +211,9 @@ def control(request: HttpRequest) -> HttpResponse:
             pairs=pairs,
             groups=_groups(competition),
             ready_to_end=status.ready_to_end,
-            all_rotations_ended=status.ended_rotations == rules.NUM_ROTATIONS,
+            final_pending=status.awaiting_final_publication,
+            ready_to_close=status.state == CompetitionState.RUNNING and status.final_published,
+            last_rotation=rules.NUM_ROTATIONS,
             checklist=services.setup_checklist(competition) if competition.is_setup else [],
             max_routines=rules.MAX_ROUTINES_PER_TEAM_APPARATUS,
         )
@@ -253,7 +255,7 @@ def end_rotation(request: HttpRequest) -> HttpResponse:
     if rotation < rules.NUM_ROTATIONS:
         success = f"Durchgang {rotation} ist beendet und veröffentlicht. Durchgang {rotation + 1} läuft."
     else:
-        success = f"Durchgang {rotation} ist beendet und veröffentlicht."
+        success = f"Durchgang {rotation} ist beendet. Seine Ergebnisse sind noch nicht öffentlich."
     return _run(request, lambda c: services.end_rotation(c, expected_rotation=rotation), success)
 
 
@@ -282,6 +284,13 @@ def complete_apparatus(request: HttpRequest, apparatus: str) -> HttpResponse:
 @organizer_required
 def reopen_apparatus(request: HttpRequest, apparatus: str) -> HttpResponse:
     return _apparatus_action(request, apparatus, services.reopen_apparatus, "{label} ist wieder geöffnet.")
+
+
+@require_POST
+@organizer_required
+def publish_final(request: HttpRequest) -> HttpResponse:
+    """Publish the last rotation and the best per apparatus, e.g. at the award ceremony (§9.1)."""
+    return _run(request, services.publish_final, "Das Endergebnis ist veröffentlicht.")
 
 
 @require_POST
@@ -331,6 +340,7 @@ def best(request: HttpRequest) -> HttpResponse:
             latest_rotation=entered.latest_rotation,
             includes_unpublished=entered.latest_rotation > published,
             published_rotation=published,
+            final_published=competition.final_published,
         )
     return render(request, "competition/organizer_best.html", context)
 

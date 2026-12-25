@@ -87,6 +87,7 @@ def test_three_groups_run_fairly_from_start_to_archive():
     # Every team performed on all 8 apparatus; the best 2 of 3 count (3+9 and 3+8 = 23.00 per apparatus)
     for team in teams:
         assert {r.apparatus for r in Routine.objects.filter(gymnast__team=team)} == {a.value for a in Apparatus}
+    competition = services.publish_final(competition)  # rotation 4 is public only now
     rows = Client().get(reverse("competition:public_ranking", args=[competition.pk])).context["rows"]
     assert {row.total for row in rows} == {"184.00"}  # 8 apparatus x 23.00
     assert all(total == "46.00" for row in rows for total in row.pair_totals)

@@ -234,10 +234,12 @@ def test_full_state_cycle_is_stored(ready_competition):
         ):
             competition = services.complete_apparatus(competition, apparatus)
         competition = services.end_rotation(competition)
+    competition = services.publish_final(competition)
     competition = services.close_competition(competition)
     competition.refresh_from_db()
     assert competition.state == CompetitionState.ARCHIVED
     assert competition.ended_rotations == 4
+    assert competition.final_published
 
 
 def test_reopen_apparatus_is_stored(ready_competition):

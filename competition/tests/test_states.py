@@ -151,7 +151,17 @@ def test_full_competition_and_close(num_groups):
         assert status.active_rotation == rotation
         status = complete_all(status).end_rotation()
     assert status.active_rotation is None
+    # The last rotation stays hidden until the final results are published (§9.1) ...
+    assert status.latest_published_rotation == 3
+    assert status.awaiting_final_publication
+    with pytest.raises(RuleViolation):
+        status.close()
+    status = status.publish_final()
     assert status.latest_published_rotation == 4
+    assert not status.awaiting_final_publication
+    with pytest.raises(RuleViolation):
+        status.publish_final()  # once only
+    # ... and closing comes after that.
     status = status.close()
     assert status.state == CompetitionState.ARCHIVED
     assert all(status.rotation_state(r) == RotationState.COMPLETED for r in range(1, 5))

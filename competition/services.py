@@ -150,7 +150,7 @@ def _transition(
     with transaction.atomic():
         locked = Competition.objects.select_for_update().get(pk=competition.pk)
         locked.set_status(change(locked, locked.status))
-        locked.save(update_fields=["state", "ended_rotations", "completed_apparatus"])
+        locked.save(update_fields=["state", "ended_rotations", "completed_apparatus", "final_published"])
     return locked
 
 
@@ -195,6 +195,11 @@ def end_rotation(competition: Competition, expected_rotation: int | None = None)
         return status.end_rotation()
 
     return _transition(competition, change)
+
+
+def publish_final(competition: Competition) -> Competition:
+    """Publish the last rotation and the best per apparatus, e.g. at the award ceremony (§9.1)."""
+    return _transition(competition, lambda c, status: status.publish_final())
 
 
 def close_competition(competition: Competition) -> Competition:

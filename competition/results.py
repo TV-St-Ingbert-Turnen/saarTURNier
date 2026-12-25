@@ -38,7 +38,7 @@ class Published:
         polling browsers get "304 Not Modified" while nothing was published (§10)."""
         c = self.competition
         parts = (
-            c.pk, c.name, str(c.date), c.state, c.ended_rotations, c.num_groups,
+            c.pk, c.name, str(c.date), c.state, c.ended_rotations, c.final_published, c.num_groups,
             [(t.pk, t.name, t.group, [(g.pk, g.name, g.gender) for g in t.gymnasts.all()]) for t in self.teams],
             sorted((str(r.pk), r.gymnast_id, r.apparatus, r.difficulty, r.execution, r.neutral) for r in self.routines),
             extra,
@@ -55,14 +55,15 @@ def fingerprint_of(parts) -> str:
 
 
 def load_published(competition: Competition) -> Published:
-    """The published routines (§9.1): those of rotations that have ended."""
+    """The published routines (§9.1): those of rotations that have ended; the last one only
+    once the final results are published."""
     return load_up_to(competition, competition.status.latest_published_rotation)
 
 
 def load_entered(competition: Competition) -> Published:
     """All routines entered so far, including the active rotation (organizers only)."""
     status = competition.status
-    return load_up_to(competition, status.active_rotation or status.latest_published_rotation)
+    return load_up_to(competition, competition.status.latest_performed_rotation)
 
 
 def load_up_to(competition: Competition, latest: int) -> Published:

@@ -335,13 +335,24 @@ def test_competition_walkthrough():
     assert Routine.objects.filter(gymnast__name="Berta Neumann").count() == 1
 
     # 15. Rotations 2 to 4 run the same way; the rotation selector shows the results up to
-    #     the selected rotation and offers nothing beyond the latest published one.
+    #     the selected rotation and offers nothing beyond the latest published one. Ending
+    #     rotation 4 does not publish it: the public keeps seeing rotation 3, without the best
+    #     per apparatus, and closing is rejected until the organizer publishes the final results.
     all_judges = list(judges.values())
     totals = []
     for rotation in (2, 3, 4):
         assert Competition.objects.get().status.active_rotation == rotation
         play_rotation(all_judges)
         organizer.control("end_rotation", rotation=rotation)
+        if rotation == 4:
+            response = visitor.get("public_ranking", competition)
+            assert response.context["rotation"] == 3
+            assert visitor.ranking(competition, durchgang=4) == totals[-1]
+            assert "Das Endergebnis folgt" in response.content.decode()
+            assert "best" not in visitor.get("public_best", competition).context
+            assert "Endergebnis veröffentlicht ist" in organizer.control("close")
+            assert "Endergebnis ist veröffentlicht" in organizer.control("publish_final")
+            assert visitor.get("public_best", competition).context["best"]
         response = visitor.get("public_ranking", competition)
         assert response.context["rotation"] == rotation
         assert list(response.context["rotation_choices"]) == list(range(1, rotation))
@@ -370,7 +381,7 @@ def test_competition_walkthrough():
     response = admin.post(url, {"name": "saarTURNier 2028", "date": "2028-03-12", "num_groups": 2})
     assert response.status_code == 403 and Competition.objects.count() == 1
 
-    # 16. After rotation 4, the organizer closes the competition: it is read-only, and the
+    # 16. After the final results, the organizer closes the competition: it is read-only, and the
     #     judges panel logins no longer grant access.
     assert "archiviert" in organizer.control("close")
     competition = Competition.objects.get()

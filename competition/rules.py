@@ -448,8 +448,9 @@ class ApparatusState(StrEnum):
 class CompetitionStatus:
     """The stored state of a competition, from which all other states are derived.
 
-    Only three things are stored: the competition state, how many rotations have
-    been ended, and which apparatus of the active rotation are completed.
+    Only four things are stored: the competition state, how many rotations have
+    been ended, which apparatus of the active rotation are completed, and whether the
+    final results (rotation 4) are published (§9.1).
     Rotation states, apparatus states and pair states are derived (§6.3, §7).
     Transitions return a new CompetitionStatus and raise RuleViolation if not allowed.
     """
@@ -458,11 +459,14 @@ class CompetitionStatus:
     state: CompetitionState = CompetitionState.SETUP
     ended_rotations: int = 0
     completed_apparatus: frozenset[Apparatus] = frozenset()
+    final_published: bool = False
 
     def __post_init__(self) -> None:
         check_num_groups(self.num_groups)
         if not 0 <= self.ended_rotations <= NUM_ROTATIONS:
             raise ValueError("ended_rotations out of range")
+        if self.final_published and self.ended_rotations < NUM_ROTATIONS:
+            raise ValueError("final results published before the last rotation ended")
 
     # Derived states -------------------------------------------------------
 
@@ -484,8 +488,21 @@ class CompetitionStatus:
 
     @property
     def latest_published_rotation(self) -> int:
-        """0 if nothing is published yet (§9.1)."""
+        """0 if nothing is published yet. Rotations 1-3 are published when they end; the last
+        one only with the final results, e.g. at the award ceremony (§9.1)."""
+        if self.ended_rotations == NUM_ROTATIONS and not self.final_published:
+            return NUM_ROTATIONS - 1
         return self.ended_rotations
+
+    @property
+    def latest_performed_rotation(self) -> int:
+        """The rotations whose scores have been entered so far: the active one, or the last ended."""
+        return self.active_rotation or self.ended_rotations
+
+    @property
+    def awaiting_final_publication(self) -> bool:
+        """All rotations have ended, but the final results are not public yet (§9.1)."""
+        return self.state == CompetitionState.RUNNING and self.ended_rotations == NUM_ROTATIONS and not self.final_published
 
     def apparatus_state(self, rotation: int, apparatus: Apparatus) -> ApparatusState | None:
         """State of an apparatus in a rotation, or None if it is idle there (§6.1)."""
@@ -560,16 +577,28 @@ class CompetitionStatus:
         return replace(self, completed_apparatus=self.completed_apparatus - {apparatus})
 
     def end_rotation(self) -> CompetitionStatus:
-        """End the active rotation (organizer action): publish it and start the next (§7.6)."""
+        """End the active rotation (organizer action): publish it and start the next (§7.6).
+        The last rotation is not published yet: see `publish_final`."""
         self._require_active_rotation()
         if not self.ready_to_end:
             raise RuleViolation("Der Durchgang kann erst beendet werden, wenn alle Geräte abgeschlossen sind.")
         return replace(self, ended_rotations=self.ended_rotations + 1, completed_apparatus=frozenset())
 
+    def publish_final(self) -> CompetitionStatus:
+        """Publish the final results (organizer action): the last rotation and the best per
+        apparatus (§9.1, §9.5)."""
+        if self.state != CompetitionState.RUNNING or self.ended_rotations < NUM_ROTATIONS:
+            raise RuleViolation("Das Endergebnis kann erst nach dem letzten Durchgang veröffentlicht werden.")
+        if self.final_published:
+            raise RuleViolation("Das Endergebnis ist bereits veröffentlicht.")
+        return replace(self, final_published=True)
+
     def close(self) -> CompetitionStatus:
-        """Close the competition after the 4th rotation (§7.1)."""
+        """Close the competition once the final results are published (§7.1)."""
         if self.state != CompetitionState.RUNNING or self.ended_rotations < NUM_ROTATIONS:
             raise RuleViolation("Der Wettkampf kann erst nach dem letzten Durchgang abgeschlossen werden.")
+        if not self.final_published:
+            raise RuleViolation("Der Wettkampf kann erst abgeschlossen werden, wenn das Endergebnis veröffentlicht ist.")
         return replace(self, state=CompetitionState.ARCHIVED)
 
     def _require_active_rotation(self) -> int:

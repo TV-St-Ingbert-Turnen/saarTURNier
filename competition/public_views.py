@@ -78,7 +78,10 @@ def _context(request: HttpRequest, competition: Competition, page: str, latest: 
         "rotation_choices": range(1, latest),  # the latest one is the "" option
         "rotation_query": f"?durchgang={rotation_value}" if rotation_value else "",
         "archived": competition.state == CompetitionState.ARCHIVED,
-        "active_rotation": competition.status.active_rotation,  # follows from state and ended rotations (in every ETag)
+        # These follow from state, ended rotations and final_published, which are in every ETag.
+        "active_rotation": competition.status.active_rotation,
+        "final_pending": competition.status.awaiting_final_publication,
+        "final_published": competition.final_published,
     }
 
 
@@ -118,13 +121,13 @@ def individual(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 def best(request: HttpRequest, pk: int) -> HttpResponse:
-    """The best per apparatus (§9.5); public only once the competition is closed."""
+    """The best per apparatus (§9.5); public only with the final results."""
     competition = get_object_or_404(Competition, pk=pk)
     published = results.load_published(competition)
     context = _context(request, competition, "geraetebeste", published.latest_rotation)
-    if context["archived"]:
+    if context["final_published"]:
         context["best"] = results.best_per_apparatus(published)
-    etag = published.fingerprint("geraetebeste", context["archived"], _competitions_key())
+    etag = published.fingerprint("geraetebeste", _competitions_key())
     return _respond(request, "competition/public_best.html", context, etag)
 
 
@@ -173,6 +176,6 @@ def progress(request: HttpRequest, pk: int) -> HttpResponse:
     )
     etag_parts = (
         competition.pk, competition.name, str(competition.date), competition.state, competition.ended_rotations,
-        competition.completed_apparatus, sorted(groups.items(), key=lambda item: item[0] or 0), _competitions_key(),
+        competition.final_published, competition.completed_apparatus, sorted(groups.items(), key=lambda item: item[0] or 0), _competitions_key(),
     )
     return _respond(request, "competition/public_progress.html", context, results.fingerprint_of(etag_parts))

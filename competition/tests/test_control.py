@@ -223,7 +223,15 @@ def test_close_after_the_last_rotation_and_offer_a_new_competition(organizer, ru
         competition = complete_all(Competition.objects.get(pk=competition.pk))
         post(organizer, "end_rotation", rotation=rotation)
     response = organizer.get(reverse("competition:control"))
-    assert response.context["all_rotations_ended"]
+    assert response.context["final_pending"] and not response.context["ready_to_close"]
+    assert "Endergebnis veröffentlichen" in response.content.decode()
+    response = post(organizer, "close")
+    assert "wenn das Endergebnis veröffentlicht ist" in messages_of(response)[0]
+    response = post(organizer, "publish_final")
+    assert "Endergebnis ist veröffentlicht" in messages_of(response)[0]
+    assert response.context["ready_to_close"] and not response.context["final_pending"]
+    response = post(organizer, "publish_final")  # a double click changes nothing
+    assert "bereits veröffentlicht" in messages_of(response)[0]
     response = post(organizer, "close")
     assert "archiviert" in messages_of(response)[0]
     assert "Neuen Wettkampf anlegen" in response.content.decode()
@@ -483,7 +491,7 @@ def test_organizer_pages_use_the_public_names(organizer, running_competition):
 def test_read_only_cells_label_their_scores(organizer, running_competition):
     tv_a = running_competition.teams.get(name="TV A")
     _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, execution=8000)
-    services.close_competition(_finish(running_competition))
+    services.close_competition(services.publish_final(_finish(running_competition)))
     content = organizer.get(reverse("competition:scores")).content.decode()
     assert "<i>D</i> 3.00" in content and "<i>E</i> 8.00" in content and "<i>ND</i> 0.00" in content
 
@@ -562,3 +570,20 @@ def test_control_offers_the_theme_switch_and_the_tablet_follows_the_setting(clie
     client.force_login(running_competition.judges_panels.first().user)
     content = client.get(reverse("competition:tablet")).content.decode()
     assert "competition/theme.js" in content and "theme-toggle" not in content
+
+
+def test_last_rotation_counts_as_unpublished_until_the_final_results(organizer, running_competition):
+    team = running_competition.teams.get(group=1)  # on pair 4 in rotation 4
+    competition = running_competition
+    for _ in range(3):
+        competition = services.end_rotation(complete_all(competition))
+    _routine(team, Gender.WOMEN, Apparatus.BALANCE_BEAM)
+    competition = services.end_rotation(complete_all(competition))
+    response = organizer.get(reverse("competition:ranking"))
+    assert response.context["rotation"] == 4 and response.context["includes_unpublished"]
+    cells, _ = _cells(organizer.get(reverse("competition:scores")), team)
+    beam = next(cell for cell in cells.values() if cell.routine)
+    assert not beam.published and not beam.future  # performed, not public yet
+    assert "Das Publikum sieht die Gerätebesten erst mit dem Endergebnis" in organizer.get(reverse("competition:best")).content.decode()
+    services.publish_final(competition)
+    assert not organizer.get(reverse("competition:ranking")).context["includes_unpublished"]

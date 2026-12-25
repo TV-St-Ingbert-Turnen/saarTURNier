@@ -20,7 +20,7 @@
       <a href="{% url 'competition:public_ranking' competition.pk %}{{ rotation_query }}" {% if page == 'rangliste' %}aria-current="page"{% endif %}>Mannschaftswertung</a>
       <a href="{% url 'competition:public_individual' competition.pk %}{{ rotation_query }}" {% if page == 'einzel' %}aria-current="page"{% endif %}>Einzelergebnisse</a>
       <a href="{% url 'competition:public_progress' competition.pk %}" {% if page == 'ablauf' %}aria-current="page"{% endif %}>Ablauf</a>
-      {% if archived %}<a href="{% url 'competition:public_best' competition.pk %}" {% if page == 'geraetebeste' %}aria-current="page"{% endif %}>Gerätebeste</a>{% endif %}
+      {% if final_published %}<a href="{% url 'competition:public_best' competition.pk %}" {% if page == 'geraetebeste' %}aria-current="page"{% endif %}>Gerätebeste</a>{% endif %}
     </nav>
     {% endif %}
     {# Icon and label come from theme.js. #}
@@ -39,7 +39,7 @@
       </div>
       {% if not archived %}
         {# Whether a rotation is running, and when the page last reached the server (live_status.js keeps the time current). #}
-        <p class="live-status">{% if active_rotation %}<strong>Durchgang {{ active_rotation }} läuft</strong> · Ergebnisse erscheinen, sobald er beendet ist · {% endif %}<span class="fresh" data-fresh>Stand {% now "H:i:s" %}</span></p>
+        <p class="live-status">{% if active_rotation %}<strong>Durchgang {{ active_rotation }} läuft</strong> · Ergebnisse erscheinen, sobald er beendet ist · {% elif final_pending %}<strong>Alle Durchgänge sind beendet</strong> · Das Endergebnis folgt bei der Siegerehrung · {% endif %}<span class="fresh" data-fresh>Stand {% now "H:i:s" %}</span></p>
       {% endif %}
       <div class="filters">{% block filters %}{% endblock %}</div>
       {% block content %}{% endblock %}

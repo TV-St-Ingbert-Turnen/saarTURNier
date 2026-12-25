@@ -1,4 +1,4 @@
-# saarTURNier System – Specification (v1.27)
+# saarTURNier System – Specification (v1.28)
 
 ## Purpose
 
@@ -10,6 +10,8 @@ This document prescribes **no frameworks or code**, only behaviour and architect
 
 ### Changelog
 
+- **v1.28**
+  - Ending the 4th rotation locks the judges panels but does not publish it. The organizer publishes the final results in a separate step, for example at the award ceremony; this publishes the 4th rotation and the best per apparatus. Until then the public views say that the final results follow. The competition can be closed only after that (§2.3, §7.1, §7.6, §9.1, §9.5, §10). Walkthrough step 15 adjusted (§12).
 - **v1.27**
   - Organizers see which apparatus still keep the active rotation from ending on the apparatus cards of the control page; the separate list with links is gone. The control page also lists the teams of each rotation group (§2.3).
   - The public views of an archived competition do not refresh, since nothing changes any more (§10).
@@ -190,7 +192,8 @@ This leads to the assignment rules:
   - add, edit and delete routines **at any time while the competition is RUNNING**, regardless of rotation or apparatus state; the routine limits of §4.3 still apply. During setup there are no routines, and archived competitions are read-only
   - mark an **apparatus** as completed in place of its judges panel within an ACTIVE rotation, for example when the panel forgot to (§6.1)
   - reopen an **apparatus** within an ACTIVE rotation (§6.2)
-  - end rotations explicitly; this publishes the rotation's results and starts the next rotation (§7.6)
+  - end rotations explicitly; this publishes the rotation's results and starts the next rotation (§7.6), except for the 4th rotation
+  - publish the final results after the 4th rotation, for example at the award ceremony (§9.1)
   - close the competition (§7.1)
 - Organizer changes to routines **never change rotation state**
 
@@ -401,7 +404,7 @@ SETUP → RUNNING → ARCHIVED
   - Teams, rotation groups, team-to-group assignments and panel assignments are locked; no teams can be added or deleted
   - Team members remain editable (§4.1)
 - **Closing the competition** (organizer action)
-  - Allowed only after the 4th rotation is COMPLETED
+  - Allowed only after the 4th rotation is COMPLETED and the final results are published (§9.1)
   - Causes `RUNNING → ARCHIVED`; the competition becomes read-only (§1)
 
 ### 7.2 Rotation States
@@ -457,7 +460,7 @@ The organizer may end a rotation **only when** it is ready to end.
 
 Ending a rotation causes:
 - `ACTIVE → COMPLETED`
-- publication of scores for that rotation
+- publication of scores for that rotation, except for the 4th rotation (§9.1)
 - permanent lock-out of judges panels for that rotation
 - the start of the next rotation, unless it was the 4th (§7.5)
 
@@ -506,14 +509,16 @@ Each apparatus pair result contributes **exactly once** to the team’s competit
 ### 9.1 Publication
 
 - Scores are **never published automatically**
-- Scores for a rotation are published **only when the organizer ends the rotation**
-- This rule applies uniformly to **all rotations**, including the final one
+- Scores of rotations 1 to 3 are published **only when the organizer ends the rotation**
+- Scores of the 4th rotation are published **only when the organizer publishes the final results**, a separate action after the 4th rotation has ended. This keeps the final ranking secret until the award ceremony, while the judges panels are already locked. Publishing the final results also makes the best per apparatus public (§9.5)
 
 After a rotation is ended:
-- results become visible to all users
+- its results become visible to all users (rotations 1 to 3)
 - judges panels are permanently locked for that rotation
 
-After the final rotation, the organizer may close the competition, which archives it (§7.1).
+Between the end of the 4th rotation and the final results, organizers can still correct routines (§2.3); the public views show the results up to rotation 3 and say that the final results follow.
+
+After the final results are published, the organizer may close the competition, which archives it (§7.1).
 
 ### 9.2 Results Views (Must-Have)
 
@@ -577,7 +582,7 @@ A single public view of where the competition stands. It also serves as the sche
 - Ordered by Total; among equal Totals the higher E score is better, then the higher D score (as in §8). Gymnasts who are still equal share a place; every gymnast whose place is 3 or better is listed, so a list can have more than 3 entries
 - Women's apparatus first, then men's, each in the fixed pair order (§3.1)
 - Organizers see it at any time, with all scores entered so far, including the active rotation's unpublished ones
-- The public sees it only once the competition is closed (ARCHIVED); before that, the public view says that it appears after the competition. It has no rotation selector
+- The public sees it only once the final results are published (§9.1); before that, the public view says that it appears with the final results. It has no rotation selector
 
 ---
 
@@ -644,8 +649,8 @@ It uses 2 rotation groups, so that idle apparatus pairs are covered.
 12. A judge tries to enter or edit a score for rotation 1; this is rejected
 13. The organizer adds a routine to rotation 1 after it has ended; the public views show the correction with the next refresh
 14. The organizer adds a late substitute to a team's members; deleting a gymnast who has routines is rejected, renaming works
-15. Rotations 2 to 4 run the same way; the rotation selector shows the results up to the selected rotation and offers no rotation beyond the latest published one
-16. After rotation 4 is ended, the organizer closes the competition, and it becomes read-only; the judges panel logins no longer grant access
+15. Rotations 2 to 4 run the same way; the rotation selector shows the results up to the selected rotation and offers no rotation beyond the latest published one. After rotation 4 is ended, the public views still show rotation 3 and no best per apparatus, and closing is rejected; then the organizer publishes the final results, and rotation 4 and the best per apparatus become public
+16. After the final results are published, the organizer closes the competition, and it becomes read-only; the judges panel logins no longer grant access
 17. The organizer creates the next competition with a new date; creating it before the previous one was closed would have been rejected. While the new competition is in setup, the public views still default to the archived one and offer the new one in the competition selector
 
 ---

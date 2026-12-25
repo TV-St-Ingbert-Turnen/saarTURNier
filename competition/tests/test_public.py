@@ -263,7 +263,7 @@ def test_archived_competitions_stay_viewable(client, running_competition, teams)
     competition = running_competition
     for _ in range(4):
         competition = _end_rotation(competition)
-    old = services.close_competition(competition)
+    old = services.close_competition(services.publish_final(competition))
 
     # With only archived competitions, the start page opens the most recent one
     assert client.get(reverse("competition:public_index")).url == _url("public_ranking", old)
@@ -295,21 +295,23 @@ def test_pages_show_the_logo(client, running_competition):
 # --- Best per apparatus (§9.5) ------------------------------------------------------
 
 
-def test_best_per_apparatus_is_public_only_after_the_competition(client, running_competition, teams):
+def test_best_per_apparatus_is_public_only_with_the_final_results(client, running_competition, teams):
     tv_a, tv_b = teams
     _routine(tv_a, Gender.WOMEN, Apparatus.FLOOR_WOMEN, 8000, name="Anna")  # 11.00
     competition = _end_rotation(running_competition)
 
     response = client.get(_url("public_best", competition))
     content = response.content.decode()
-    assert "erscheinen nach dem Ende des Wettkampfs" in content
+    assert "erscheinen mit dem Endergebnis" in content
     assert "Anna" not in content and "best" not in response.context
     # No link to it while the competition runs
     assert _url("public_best", competition) not in client.get(_url("public_ranking", competition)).content.decode()
 
     for _ in range(3):
         competition = _end_rotation(competition)
-    competition = services.close_competition(competition)
+    # Rotation 4 has ended, but the final results are not published: still hidden
+    assert "best" not in client.get(_url("public_best", competition)).context
+    competition = services.publish_final(competition)  # e.g. at the award ceremony, before closing
     response = client.get(_url("public_best", competition))
     best = {item.apparatus: item.entries for item in response.context["best"]}
     assert [(e.place, e.routine.gymnast.name, e.team.name) for e in best[Apparatus.FLOOR_WOMEN]] == [(1, "Anna", "TV A")]
@@ -332,7 +334,7 @@ def test_best_per_apparatus_ties_break_by_e_then_d(client, running_competition, 
     competition = running_competition
     for _ in range(4):
         competition = _end_rotation(competition)
-    competition = services.close_competition(competition)
+    competition = services.close_competition(services.publish_final(competition))
     best = {item.apparatus: item.entries for item in client.get(_url("public_best", competition)).context["best"]}
     assert [(e.place, e.routine.gymnast.name) for e in best[Apparatus.FLOOR_WOMEN]] == [
         (1, "High E"), (2, "Low E"), (3, "Tie 1"), (3, "Tie 2"),
@@ -365,3 +367,25 @@ def test_pages_say_which_rotation_is_running_and_when_they_were_updated(client, 
     competition = _end_rotation(running_competition)
     content = client.get(_url("public_ranking", competition)).content.decode()
     assert "Durchgang 2 läuft" in content
+
+
+def test_last_rotation_is_published_only_with_the_final_results(client, running_competition, teams):
+    tv_a, tv_b = teams
+    competition = running_competition
+    for _ in range(3):
+        competition = _end_rotation(competition)
+    # TV A (group 1) is on pair 4 in rotation 4
+    _routine(tv_a, Gender.WOMEN, Apparatus.BALANCE_BEAM, 8000, name="Beam")
+    competition = _end_rotation(competition)
+    url = _url("public_ranking", competition)
+    response = client.get(url)
+    assert response.context["rotation"] == 3
+    assert "Alle Durchgänge sind beendet" in response.content.decode()
+    assert "11.00" not in client.get(_url("public_individual", competition)).content.decode()
+    etag = response["ETag"]
+    assert client.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 304
+    # Publishing changes what the public sees, so the next poll gets the new page
+    services.publish_final(competition)
+    response = client.get(url, HTTP_IF_NONE_MATCH=etag)
+    assert response.status_code == 200 and response.context["rotation"] == 4
+    assert "11.00" in client.get(_url("public_individual", competition)).content.decode()

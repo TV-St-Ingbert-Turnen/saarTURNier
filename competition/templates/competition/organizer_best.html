@@ -18,7 +18,7 @@
     {% if includes_unpublished %}
       <p class="notice-line">Enthält die Wertungen aus Durchgang {{ latest_rotation }}, der noch nicht veröffentlicht ist.</p>
     {% endif %}
-    <p class="muted">Das Publikum sieht die Gerätebesten erst nach dem Ende des Wettkampfs.</p>
+    {% if not final_published %}<p class="muted">Das Publikum sieht die Gerätebesten erst mit dem Endergebnis.</p>{% endif %}
     {% include "competition/_best_per_apparatus.html" with heading="h2" %}
   {% endif %}
 </div>

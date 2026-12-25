@@ -85,7 +85,7 @@ def make_cell(
     status = competition.status
     cell.rotation = rules.rotation_of_routine(gymnast.team.group, apparatus)
     cell.published = cell.rotation <= status.latest_published_rotation
-    cell.future = cell.rotation > (status.active_rotation or status.latest_published_rotation)
+    cell.future = cell.rotation > status.latest_performed_rotation
     cell.counting = routine is not None and routine.pk in counting
     cell.visible = rotation_filter is None or cell.rotation == rotation_filter
     cell.editable = competition.state == rules.CompetitionState.RUNNING and cell.visible
@@ -108,7 +108,7 @@ def team_sheets(
     )
     counting = counting_ids(routines)
     status = competition.status
-    reached = status.active_rotation or status.latest_published_rotation  # rotations performed so far
+    reached = status.latest_performed_rotation
     by_cell = {(r.gymnast_id, r.apparatus): r for r in routines}
 
     sheets = []

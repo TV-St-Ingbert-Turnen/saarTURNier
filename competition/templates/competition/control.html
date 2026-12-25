@@ -42,13 +42,13 @@
         <h2>Durchgang {{ active_rotation }}</h2>
         {% if ready_to_end %}
           <form method="post" action="{% url 'competition:end_rotation' %}"
-                onsubmit="return confirm('Durchgang {{ active_rotation }} beenden? Seine Ergebnisse werden veröffentlicht{% if active_rotation < 4 %} und Durchgang {{ active_rotation|add:1 }} beginnt{% endif %}. Das lässt sich nicht rückgängig machen.')">
+                onsubmit="return confirm('{% if active_rotation < last_rotation %}Durchgang {{ active_rotation }} beenden? Seine Ergebnisse werden veröffentlicht und Durchgang {{ active_rotation|add:1 }} beginnt.{% else %}Durchgang {{ active_rotation }} beenden? Die Kampfgerichte können danach nichts mehr ändern. Seine Ergebnisse bleiben verborgen, bis Sie das Endergebnis veröffentlichen.{% endif %} Das lässt sich nicht rückgängig machen.')">
             {% csrf_token %}<input type="hidden" name="rotation" value="{{ active_rotation }}">
-            <button type="submit" id="end-rotation" class="primary">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
+            <button type="submit" id="end-rotation" class="primary">Durchgang {{ active_rotation }} beenden{% if active_rotation < last_rotation %} und veröffentlichen{% endif %}</button>
           </form>
         {% else %}
           {# Which apparatus are still open is on their cards below. #}
-          <button type="button" id="end-rotation" disabled title="Erst möglich, wenn alle Geräte abgeschlossen sind">Durchgang {{ active_rotation }} beenden und veröffentlichen</button>
+          <button type="button" id="end-rotation" disabled title="Erst möglich, wenn alle Geräte abgeschlossen sind">Durchgang {{ active_rotation }} beenden{% if active_rotation < last_rotation %} und veröffentlichen{% endif %}</button>
         {% endif %}
       </div>
 
@@ -89,9 +89,23 @@
     </section>
   {% endif %}
 
-  {% if competition.state == "RUNNING" and all_rotations_ended %}
+  {% if final_pending %}
     <section class="card">
-      <h2>Alle Durchgänge sind beendet</h2>
+      <h2>Endergebnis veröffentlichen</h2>
+      <p>Alle Durchgänge sind beendet. Das Publikum sieht den Stand nach Durchgang {{ last_rotation|add:-1 }};
+        Durchgang {{ last_rotation }} und die Gerätebesten bleiben verborgen, bis Sie das Endergebnis veröffentlichen, zum Beispiel bei der Siegerehrung.
+        Korrekturen sind bis dahin und danach möglich.</p>
+      <p><a href="{% url 'competition:ranking' %}">Mannschaftswertung</a> und <a href="{% url 'competition:best' %}">Gerätebeste</a> mit allen Wertungen</p>
+      <form method="post" action="{% url 'competition:publish_final' %}"
+            onsubmit="return confirm('Endergebnis jetzt veröffentlichen? Mannschaftswertung, Einzelergebnisse und Gerätebeste sind danach für alle sichtbar.')">
+        {% csrf_token %}<button type="submit" id="publish-final" class="primary">Endergebnis veröffentlichen</button>
+      </form>
+    </section>
+  {% endif %}
+
+  {% if ready_to_close %}
+    <section class="card">
+      <h2>Endergebnis veröffentlicht</h2>
       <p>Mit dem Abschluss wird der Wettkampf archiviert und ist danach nur noch lesbar. Die Logins der Kampfgerichte gelten dann nicht mehr.</p>
       <form method="post" action="{% url 'competition:close' %}"
             onsubmit="return confirm('Wettkampf abschließen und archivieren? Danach lässt er sich nicht mehr ändern.')">

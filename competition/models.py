@@ -62,6 +62,7 @@ class Competition(models.Model):
     completed_apparatus = models.JSONField(
         "Abgeschlossene Geräte im aktiven Durchgang", default=list, blank=True, editable=False
     )
+    final_published = models.BooleanField("Endergebnis veröffentlicht", default=False, editable=False)
 
     objects = CompetitionQuerySet.as_manager()
 
@@ -97,6 +98,7 @@ class Competition(models.Model):
             state=CompetitionState(self.state),
             ended_rotations=self.ended_rotations,
             completed_apparatus=frozenset(Apparatus(a) for a in self.completed_apparatus),
+            final_published=self.final_published,
         )
 
     def set_status(self, status: CompetitionStatus) -> None:
@@ -104,6 +106,7 @@ class Competition(models.Model):
         self.state = status.state
         self.ended_rotations = status.ended_rotations
         self.completed_apparatus = sorted(status.completed_apparatus)
+        self.final_published = status.final_published
 
     @property
     def is_setup(self) -> bool:
